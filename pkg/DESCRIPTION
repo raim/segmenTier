@@ -5,7 +5,7 @@ Version: 0.1.3
 Author: Rainer Machne, Douglas B. Murray, Peter F. Stadler
 URL: https://github.com/raim/segmenTier
 BugReports: https://github.com/raim/segmenTier/issues
-Maintainer: Rainer Machne <raim@tbi.univie.ac.at>
+Maintainer: Rainer Machne <rainer.machne@gmail.com>
 Description: A dynamic programming solution to segmentation based on
         maximization of arbitrary similarity measures within segments.
 	The general idea, theory and this implementation are described in
