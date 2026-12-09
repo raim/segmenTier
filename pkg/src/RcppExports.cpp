@@ -67,8 +67,8 @@ BEGIN_RCPP
 END_RCPP
 }
 // calculateScore
-List calculateScore(NumericVector seq, NumericVector C, std::string score, NumericMatrix csim, int M, int Mn, String multi);
-RcppExport SEXP _segmenTier_calculateScore(SEXP seqSEXP, SEXP CSEXP, SEXP scoreSEXP, SEXP csimSEXP, SEXP MSEXP, SEXP MnSEXP, SEXP multiSEXP) {
+List calculateScore(NumericVector seq, NumericVector C, std::string score, NumericMatrix csim, int M, int Mn, String multi, int nuisance, bool fixMn);
+RcppExport SEXP _segmenTier_calculateScore(SEXP seqSEXP, SEXP CSEXP, SEXP scoreSEXP, SEXP csimSEXP, SEXP MSEXP, SEXP MnSEXP, SEXP multiSEXP, SEXP nuisanceSEXP, SEXP fixMnSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -79,7 +79,9 @@ BEGIN_RCPP
     Rcpp::traits::input_parameter< int >::type M(MSEXP);
     Rcpp::traits::input_parameter< int >::type Mn(MnSEXP);
     Rcpp::traits::input_parameter< String >::type multi(multiSEXP);
-    rcpp_result_gen = Rcpp::wrap(calculateScore(seq, C, score, csim, M, Mn, multi));
+    Rcpp::traits::input_parameter< int >::type nuisance(nuisanceSEXP);
+    Rcpp::traits::input_parameter< bool >::type fixMn(fixMnSEXP);
+    rcpp_result_gen = Rcpp::wrap(calculateScore(seq, C, score, csim, M, Mn, multi, nuisance, fixMn));
     return rcpp_result_gen;
 END_RCPP
 }
@@ -89,7 +91,7 @@ static const R_CallMethodDef CallEntries[] = {
     {"_segmenTier_clusterCor_c", (DL_FUNC) &_segmenTier_clusterCor_c, 2},
     {"_segmenTier_icor", (DL_FUNC) &_segmenTier_icor, 6},
     {"_segmenTier_ccor", (DL_FUNC) &_segmenTier_ccor, 6},
-    {"_segmenTier_calculateScore", (DL_FUNC) &_segmenTier_calculateScore, 7},
+    {"_segmenTier_calculateScore", (DL_FUNC) &_segmenTier_calculateScore, 9},
     {NULL, NULL, 0}
 };
 

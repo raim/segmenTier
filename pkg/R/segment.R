@@ -176,7 +176,15 @@ clusterSegments <- function() {}
 #'     good score.
 #' @param Mn segment length penalty for nuisance cluster. Mn<M will
 #'     allow shorter distances between "real" segments; only used in
-#'     scoring functions "ccor" and "icor"
+#'     scoring functions "ccor" and "icor". Note: with the default
+#'     \code{Mn.fix=FALSE} (behaviour of versions <= 0.1.3) \code{Mn}
+#'     only affects segments starting at the first position, see
+#'     \code{Mn.fix}.
+#' @param Mn.fix if \code{TRUE}, all segments of the nuisance cluster are
+#'     penalized by \code{Mn} (and all others by \code{M}), as
+#'     intended and described in Machne, Murray & Stadler (2017). The
+#'     default \code{FALSE} keeps the results of versions <= 0.1.3, where
+#'     the nuisance cluster used \code{M} except at the first position.
 #' @param a a cluster "dissimilarity" only used for pure cluster-based
 #'     scoring w/o cluster similarity measures in scoring function
 #'     "ccls".
@@ -227,7 +235,8 @@ clusterSegments <- function() {}
 segmentClusters <- function(seq, k=1, csim, E=1,
                             S="ccor", M=175, Mn=20, a=-2, nui=1,
                             nextmax=TRUE, multi="max",multib="max", 
-                            rm.nui=TRUE, save.matrix=FALSE, verb=1) {
+                            rm.nui=TRUE, save.matrix=FALSE, Mn.fix=FALSE,
+                            verb=1) {
 
     ## timing currently only used in verbose mode
     ## TODO: report in results
@@ -331,8 +340,10 @@ segmentClusters <- function(seq, k=1, csim, E=1,
     }
     ## TODO: handle Mn in scoring functions
     ## add official nuisance cluster
+    ## nuisance cluster is internally cluster 1, i.e. csim column 0
     SK<- calculateScore(seq=seqr, C=C, score=S, csim=csim,
-                        M=M, Mn=Mn, multi=multi)
+                        M=M, Mn=Mn, multi=multi,
+                        nuisance=ifelse(nui.present, 0, -1), fixMn=Mn.fix)
 
     ## 3: back-tracing to generate segments
     if ( verb>0 ) {
@@ -390,7 +401,8 @@ segmentClusters <- function(seq, k=1, csim, E=1,
     ## add used parameters
     ## TODO: only parameters used for selected scoring
     parms <- data.frame(k=k,
-                        S=S, E=E, M=M, Mn=Mn, a=a, nui=nui, multi=multi, 
+                        S=S, E=E, M=M, Mn=Mn, Mn.fix=Mn.fix,
+                        a=a, nui=nui, multi=multi, 
                         nextmax=nextmax, multib=multib,
                         stringsAsFactors=FALSE)
     rownames(parms) <- seg$ids

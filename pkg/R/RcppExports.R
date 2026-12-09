@@ -80,6 +80,15 @@ ccor <- function(k, j, c, seq, M, csim) {
 #' score, should the "max" (shorter segment) or "min" (longer segment) be used?
 #' This has little effect on real-life large data sets, since the situation
 #' will rarely occur. Default is "max".
+#' @param nuisance 0-based column index of the nuisance cluster in
+#' \code{csim}, or -1 if no nuisance cluster is present; only used
+#' if \code{fixMn=TRUE}.
+#' @param fixMn if \code{FALSE} (default, behaviour of versions <= 0.1.3),
+#' \code{Mn} is only applied to column 0 and only for segments starting
+#' at the first position, while all other segments, including nuisance
+#' segments, are penalized by \code{M}. If \code{TRUE}, every segment of
+#' the nuisance cluster (column \code{nuisance}) is penalized by \code{Mn},
+#' and segments of all other clusters by \code{M}.
 #' @return Returns the total score matrix \code{S(i,c)} and the matrix 
 #' \code{K(i,c)} which stores the position \code{k} which delivered
 #' the maximal score at position \code{i}. This is used in the back-tracing
@@ -87,7 +96,7 @@ ccor <- function(k, j, c, seq, M, csim) {
 #' @references Machne, Murray & Stadler (2017)
 #'     <doi:10.1038/s41598-017-12401-8>
 #' @export
-calculateScore <- function(seq, C, score, csim, M, Mn, multi = "max") {
-    .Call('_segmenTier_calculateScore', PACKAGE = 'segmenTier', seq, C, score, csim, M, Mn, multi)
+calculateScore <- function(seq, C, score, csim, M, Mn, multi = "max", nuisance = 0L, fixMn = FALSE) {
+    .Call('_segmenTier_calculateScore', PACKAGE = 'segmenTier', seq, C, score, csim, M, Mn, multi, nuisance, fixMn)
 }
 

@@ -27,7 +27,10 @@ good score.}
 
 \item{Mn}{segment length penalty for nuisance cluster. Mn<M will
 allow shorter distances between "real" segments; only used in
-scoring functions "ccor" and "icor"}
+scoring functions "ccor" and "icor". Note: with the default
+\code{Mn.fix=FALSE} (behaviour of versions <= 0.1.3) \code{Mn}
+only affects segments starting at the first position, see
+\code{Mn.fix}.}
 
 \item{a}{a cluster "dissimilarity" only used for pure cluster-based
 scoring w/o cluster similarity measures in scoring function

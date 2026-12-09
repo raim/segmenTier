@@ -4,7 +4,17 @@
 \alias{calculateScore}
 \title{segmenTier's core dynamic programming routine in Rcpp}
 \usage{
-calculateScore(seq, C, score, csim, M, Mn, multi = "max")
+calculateScore(
+  seq,
+  C,
+  score,
+  csim,
+  M,
+  Mn,
+  multi = "max",
+  nuisance = 0L,
+  fixMn = FALSE
+)
 }
 \arguments{
 \item{seq}{the cluster sequence (where clusters at positions k:i are
@@ -32,6 +42,17 @@ shorter distances between segments}
 score, should the "max" (shorter segment) or "min" (longer segment) be used?
 This has little effect on real-life large data sets, since the situation
 will rarely occur. Default is "max".}
+
+\item{nuisance}{0-based column index of the nuisance cluster in
+\code{csim}, or -1 if no nuisance cluster is present; only used
+if \code{fixMn=TRUE}.}
+
+\item{fixMn}{if \code{FALSE} (default, behaviour of versions <= 0.1.3),
+\code{Mn} is only applied to column 0 and only for segments starting
+at the first position, while all other segments, including nuisance
+segments, are penalized by \code{M}. If \code{TRUE}, every segment of
+the nuisance cluster (column \code{nuisance}) is penalized by \code{Mn},
+and segments of all other clusters by \code{M}.}
 }
 \value{
 Returns the total score matrix \code{S(i,c)} and the matrix 

@@ -103,6 +103,15 @@ XPtr<scorefun> getScorefun(std::string fstr) {
 //' score, should the "max" (shorter segment) or "min" (longer segment) be used?
 //' This has little effect on real-life large data sets, since the situation
 //' will rarely occur. Default is "max".
+//' @param nuisance 0-based column index of the nuisance cluster in
+//' \code{csim}, or -1 if no nuisance cluster is present; only used
+//' if \code{fixMn=TRUE}.
+//' @param fixMn if \code{FALSE} (default, behaviour of versions <= 0.1.3),
+//' \code{Mn} is only applied to column 0 and only for segments starting
+//' at the first position, while all other segments, including nuisance
+//' segments, are penalized by \code{M}. If \code{TRUE}, every segment of
+//' the nuisance cluster (column \code{nuisance}) is penalized by \code{Mn},
+//' and segments of all other clusters by \code{M}.
 //' @return Returns the total score matrix \code{S(i,c)} and the matrix 
 //' \code{K(i,c)} which stores the position \code{k} which delivered
 //' the maximal score at position \code{i}. This is used in the back-tracing
@@ -113,7 +122,7 @@ XPtr<scorefun> getScorefun(std::string fstr) {
 // [[Rcpp::export]]
 List calculateScore(NumericVector seq, NumericVector C, 
 		    std::string score, NumericMatrix csim, int M, int Mn,
-		    String multi="max") {
+		    String multi="max", int nuisance=0, bool fixMn=false) {
 
   // result matrices S(i,c) and K(i,c)
   int N = seq.length();  // TODO: get N and M from SM
@@ -141,10 +150,15 @@ List calculateScore(NumericVector seq, NumericVector C,
   // calculate score function s(1, i, C) from 1 to i
   // TODO: can this be done dynamically below?
   //       -> would avoid L loops over N
+  // per-cluster length penalty, used for all segments if fixMn
+  std::vector<int> Mc(L, M);
+  if ( fixMn && nuisance>=0 && nuisance<L ) Mc[nuisance] = Mn;
+
   for ( int c=0; c<L; c++ )  {
     
     int m;
-    if ( c==0 ) m = Mn; // c==0 is nuisance cluster
+    if ( fixMn ) m = Mc[c];
+    else if ( c==0 ) m = Mn; // old behaviour: column 0 at the first position
     else m = M;
 
     // Rcpp::Rcout << "HALLO: " << m << std::endl;
@@ -176,7 +190,8 @@ List calculateScore(NumericVector seq, NumericVector C,
       for ( int j=1; j<jmax; j++ ) {
 	
 	// s(j,i,C) = -M + s(1,i,C) - s(1,j-1,C)
-	scr[j] = -M + S1(i, c) - S1(j-1, c);
+	// (without fixMn, M is used for all clusters, see fixMn)
+	scr[j] = -(fixMn ? Mc[c] : M) + S1(i, c) - S1(j-1, c);
 	
 	// + max_D S(j-1,D) : add this sub-max on the fly 
 	double mxsj = - std::numeric_limits<double>::infinity();

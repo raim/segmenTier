@@ -19,6 +19,7 @@ segmentClusters(
   multib = "max",
   rm.nui = TRUE,
   save.matrix = FALSE,
+  Mn.fix = FALSE,
   verb = 1
 )
 }
@@ -55,7 +56,10 @@ good score.}
 
 \item{Mn}{segment length penalty for nuisance cluster. Mn<M will
 allow shorter distances between "real" segments; only used in
-scoring functions "ccor" and "icor"}
+scoring functions "ccor" and "icor". Note: with the default
+\code{Mn.fix=FALSE} (behaviour of versions <= 0.1.3) \code{Mn}
+only affects segments starting at the first position, see
+\code{Mn.fix}.}
 
 \item{a}{a cluster "dissimilarity" only used for pure cluster-based
 scoring w/o cluster similarity measures in scoring function
@@ -78,6 +82,12 @@ phase, either "min" (default), "max" or "skip"}
 \item{save.matrix}{store the total score matrix \code{S(i,c)} and
 the backtracing matrix \code{K(i,c)}; useful in testing stage
 or for debugging or illustration of the algorithm;}
+
+\item{Mn.fix}{if \code{TRUE}, all segments of the nuisance cluster are
+penalized by \code{Mn} (and all others by \code{M}), as
+intended and described in Machne, Murray & Stadler (2017). The
+default \code{FALSE} keeps the results of versions <= 0.1.3, where
+the nuisance cluster used \code{M} except at the first position.}
 
 \item{verb}{level of verbosity, 0: no output, 1: progress messages}
 }
