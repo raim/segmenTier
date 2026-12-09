@@ -2,3 +2,5 @@
 *.o
 src/symbols.rds
 inst/doc
+#*#
+*~
