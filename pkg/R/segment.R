@@ -2,8 +2,6 @@
 #' from a sequential clustering
 #'@author Rainer Machne \email{raim@tbi.univie.ac.at}, Douglas B. Murray,
 #' Peter F. Stadler \email{studla@bioinf.uni-leipzig.de}
-#'@docType _PACKAGE
-#'@name segmenTier
 #'@section Dependencies: The package strictly depends only on
 #' \code{Rcpp}.
 #' All other dependencies are usually present in a
@@ -17,7 +15,7 @@
 #'@importFrom graphics image axis par plot matplot points lines legend arrows strheight strwidth text mtext abline polygon
 #'@importFrom grDevices png dev.off rainbow gray xy.coords
 #'@useDynLib segmenTier
-NULL # this just ends the global package documentation
+"_PACKAGE"
 
 
 
