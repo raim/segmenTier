@@ -1,0 +1,5 @@
+^cran-comments\.md$
+^R/#.*#$
+^src/symbols\.rds$
+\.o$
+\.so$

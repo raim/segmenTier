@@ -1,0 +1,48 @@
+## Year of the package version: Date, then CRAN publication, then
+## packaging date, then the current year.
+year <- NULL
+for (fld in c("Date", "Date/Publication", "Packaged")) {
+    if (!is.null(meta[[fld]]) && !is.na(meta[[fld]])) {
+        year <- sub("^([0-9]{4}).*", "\\1", meta[[fld]])
+        if (grepl("^[0-9]{4}$", year)) break
+        year <- NULL
+    }
+}
+if (is.null(year)) year <- format(Sys.Date(), "%Y")
+note <- sprintf("R package version %s", meta$Version)
+
+bibentry(bibtype = "Article",
+         header = "To cite segmenTier in publications use:",
+         key = "Machne2017",
+         title = "Similarity-Based Segmentation of Multi-Dimensional Signals",
+         author = c(person("Rainer", "Machné",
+                           comment = c(ORCID = "0000-0002-1274-5099")),
+                    person("Douglas B.", "Murray"),
+                    person("Peter F.", "Stadler")),
+         journal = "Scientific Reports",
+         year = "2017",
+         volume = "7",
+         number = "1",
+         pages = "12355",
+         doi = "10.1038/s41598-017-12401-8",
+         textVersion = paste0(
+             "Rainer Machné, Douglas B. Murray, Peter F. Stadler (2017). ",
+             "Similarity-Based Segmentation of Multi-Dimensional Signals. ",
+             "Scientific Reports 7:12355. https://doi.org/10.1038/s41598-017-12401-8"))
+
+bibentry(bibtype = "Manual",
+         header = "and for the software:",
+         key = "segmenTier",
+         title = "{segmenTier}: Similarity-Based Segmentation of Multidimensional Signals",
+         author = c(person("Rainer", "Machné",
+                           comment = c(ORCID = "0000-0002-1274-5099")),
+                    person("Douglas B.", "Murray"),
+                    person("Peter F.", "Stadler")),
+         year = year,
+         note = note,
+         doi = "10.32614/CRAN.package.segmenTier",
+         url = "https://CRAN.R-project.org/package=segmenTier",
+         textVersion = paste0(
+             "Rainer Machné, Douglas B. Murray, Peter F. Stadler (", year, "). ",
+             "segmenTier: Similarity-Based Segmentation of Multidimensional Signals. ",
+             note, ". https://doi.org/10.32614/CRAN.package.segmenTier"))
