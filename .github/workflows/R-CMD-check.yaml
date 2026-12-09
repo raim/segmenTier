@@ -20,10 +20,13 @@ jobs:
       fail-fast: false
       matrix:
         config:
-          - {os: macos-latest,   r: 'release'}
           - {os: windows-latest, r: 'release'}
           - {os: ubuntu-latest,  r: 'devel', http-user-agent: 'release'}
           - {os: ubuntu-latest,  r: 'release'}
+        # macOS only on manual runs (Actions tab > Run workflow): the
+        # hosted macOS arm64 runners are often unavailable, and cancelled
+        # jobs mark every push/PR run as failed.
+        include: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '[{"config":{"os":"macos-latest","r":"release"}}]' || '[]') }}
 
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
