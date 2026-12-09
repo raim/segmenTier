@@ -244,7 +244,7 @@ segmentClusters <- function(seq, k=1, csim, E=1,
     
     ## input: cluster set from clusterTimeseries
     cset <- NULL
-    if ( class(seq)=="clustering" ) {
+    if ( inherits(seq, "clustering") ) {
         cset <- seq
         seq <- cset$clusters[,k]
         ## if cset & csim are provided, csim overrides

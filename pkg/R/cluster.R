@@ -25,7 +25,7 @@ get_snr_old <- function(fft) {
 #' Scale a DFT to a signal-to-noise ratio, where each frequency is divided
 #' by the mean of all other frequencies.
 #' @param x a matrix of discrete fourier transformed (DFT) data, as provided
-#' by \code{\link{get.fft}} or \code{\link[stats:fft]{mvfft}}.
+#' by the internal \code{get.fft} or \code{\link[stats:fft]{mvfft}}.
 #' @export
 get_snr <- function(x) {
     
@@ -329,7 +329,7 @@ processTimeseries <- function(ts, na2zero=FALSE, trafo="raw",
         bc <- function(x,lambda) (sign(x)*abs(x)^lambda-1)/lambda
         ## amplitude box-cox trafo for complex polar coordinates 
         bcdft <- function(x, lambda) {
-            if ( class(x)=="matrix" )
+            if ( inherits(x, "matrix") )
                 return(apply(x,2, bcdft, lambda))
             ## Box-Cox transform amplitude
             y <- bc(abs(x), lambda)
@@ -540,9 +540,9 @@ flowclusterTimeseries <- function(tset, ncpu=1, K=10, selected, merge=FALSE,
         mcls <- rep(0, nrow(dat))
         mrg.id <- mrg.nm <- mrg.cl <- "NA"
         obj <- try(flowMerge::flowObj(fc, flowCore::flowFrame(clsDat)))
-        if ( class(obj)!="try-error" ) {
+        if ( !inherits(obj, "try-error") ) {
             mrg <- try(flowMerge::merge(obj))
-            if ( class(mrg)!="try-error" ) {
+            if ( !inherits(mrg, "try-error") ) {
                 mrg.cl <- flowMerge::fitPiecewiseLinreg(mrg)
                 obj <- mrg[[mrg.cl]]
                 mcls[!rm.vals] <- flowClust::Map(obj, rm.outliers=FALSE)

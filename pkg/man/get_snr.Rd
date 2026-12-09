@@ -9,7 +9,7 @@ get_snr(x)
 }
 \arguments{
 \item{x}{a matrix of discrete fourier transformed (DFT) data, as provided
-by \code{\link{get.fft}} or \code{\link[stats:fft]{mvfft}}.}
+by the internal \code{get.fft} or \code{\link[stats:fft]{mvfft}}.}
 }
 \description{
 Scale a DFT to a signal-to-noise ratio, where each frequency is divided

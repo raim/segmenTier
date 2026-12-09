@@ -15,6 +15,12 @@
 
 ## Other changes
 
+* `processTimeseries(lambda != 1)` (amplitude Box-Cox transformation)
+  failed in R >= 4.2 with "the condition has length > 1", because
+  `class(x) == "matrix"` is no longer a single value; all `class()`
+  comparisons now use `inherits()`.
+* Package documentation via the roxygen `"_PACKAGE"` sentinel; this
+  removes the R CMD check warnings about docType '_PACKAGE'.
 * `citation("segmenTier")` cites Machné, Murray & Stadler (2017),
   Sci Rep 7:12355, and the package (CRAN DOI 10.32614/CRAN.package.segmenTier).
 * testthat (edition 3) regression tests freeze the 0.1.3 outputs of
