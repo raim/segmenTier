@@ -10,8 +10,11 @@
   cluster). New argument `Mn.fix` (`segmentClusters`) / `fixMn` and
   `nuisance` (`calculateScore`): with `Mn.fix = TRUE` every nuisance
   segment is penalized by `Mn` and all other segments by `M`, as described
-  in Machné, Murray & Stadler (2017). The default `Mn.fix = FALSE` keeps
-  the results of earlier versions.
+  in Machné, Murray & Stadler (2017). In 0.1.4 the fix is opt-in: the
+  default `Mn.fix = FALSE` keeps the results of earlier versions. It is
+  planned to become the default in segmenTier 0.2, when segmentation moves
+  onto the dpseg core. On the CRAN example and the vignette data the fix
+  changes no segment; without a nuisance cluster, results can change.
 
 ## Other changes
 
