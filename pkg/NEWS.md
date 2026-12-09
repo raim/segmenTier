@@ -16,6 +16,12 @@
   onto the dpseg core. On the CRAN example and the vignette data the fix
   changes no segment; without a nuisance cluster, results can change.
 
+* `segmentClusters()` now checks its arguments: an unknown `S`, `multi`
+  or `multib` (e.g. a typo) is an error instead of silently running
+  another variant; `M` and `Mn` must be single finite non-negative
+  numbers; `seq` must be an integer cluster sequence or a `clustering`
+  object.
+
 ## Other changes
 
 * `processTimeseries(lambda != 1)` (amplitude Box-Cox transformation)

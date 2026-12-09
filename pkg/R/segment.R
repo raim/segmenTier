@@ -241,6 +241,20 @@ segmentClusters <- function(seq, k=1, csim, E=1,
     ##if ( verb>0 )
     ## start time
     stime <- Sys.time()
+
+    ## argument checks
+    S <- match.arg(S, c("ccor", "icor", "ccls"))
+    multi <- match.arg(multi, c("max", "min"))
+    multib <- match.arg(multib, c("max", "min", "skip"))
+    for ( pn in c("M", "Mn") ) {
+        pv <- get(pn)
+        if ( !is.numeric(pv) || length(pv)!=1 || !is.finite(pv) || pv<0 )
+            stop("'", pn, "' must be a single finite non-negative number")
+    }
+    if ( !inherits(seq, "clustering") &&
+         !(is.numeric(seq) && all(is.na(seq) | seq==round(seq))) )
+        stop("'seq' must be an integer cluster sequence or a ",
+             "'clustering' object from clusterTimeseries()")
     
     ## input: cluster set from clusterTimeseries
     cset <- NULL
