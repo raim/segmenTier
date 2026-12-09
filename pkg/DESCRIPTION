@@ -3,10 +3,13 @@ Type: Package
 Title: Similarity-Based Segmentation of Multidimensional Signals
 Version: 0.1.4
 Date: 2026-12-09
-Author: Rainer Machne, Douglas B. Murray, Peter F. Stadler
+Authors@R: c(person("Rainer", "Machne", role = c("aut", "cre"),
+                   email = "rainer.machne@gmail.com",
+                   comment = c(ORCID = "0000-0002-1274-5099")),
+            person("Douglas B.", "Murray", role = "aut"),
+            person("Peter F.", "Stadler", role = "aut"))
 URL: https://github.com/raim/segmenTier
 BugReports: https://github.com/raim/segmenTier/issues
-Maintainer: Rainer Machne <rainer.machne@gmail.com>
 Description: A dynamic programming solution to segmentation based on
         maximization of arbitrary similarity measures within segments.
 	The general idea, theory and this implementation are described in

@@ -11,18 +11,19 @@ raim@tbi.univie.ac.at (no longer valid) to rainer.machne@gmail.com.
 
 ## R CMD check results
 
-0 errors | 0 warnings | 4 notes (local)
+0 errors | 0 warnings | 1 note
 
-Local: Ubuntu 24.04, R 4.3.3, `R CMD check --as-cran`, Bioconductor
-suggests (flowClust, flowMerge, flowCore) installed.
-win-builder (devel, release): <!-- fill in -->
+* Local: Ubuntu 24.04, R 4.3.3, `R CMD check --as-cran`, Bioconductor
+  suggests (flowClust, flowMerge, flowCore) installed.
+* GitHub Actions (r-lib/actions): ubuntu-latest (release, devel),
+  macos-latest (release), windows-latest (release): all OK.
+* win-builder (R-devel): 1 NOTE, CRAN incoming feasibility:
 
-* CRAN incoming feasibility: "New maintainer" (see above), and
-  https://stackoverflow.com/a/33202188 returns 403 to automated checks; the
-  link works in a browser.
-* The other three notes come from the local setup: unable to verify current
-  time; compilation flag '-mno-omit-leaf-frame-pointer' (Ubuntu's R build);
-  HTML validation skipped (no 'tidy').
+  - New maintainer: same person, new address (see above); the old
+    address raim@tbi.univie.ac.at is no longer reachable.
+  - "No Authors@R field": fixed, DESCRIPTION now uses Authors@R.
+  - https://stackoverflow.com/a/33202188 may return 403 to automated
+    URL checks; the link works in a browser.
 
 ## Reverse dependencies
 
