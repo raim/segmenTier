@@ -13,7 +13,8 @@ segmentCluster.batch(
   short.name = TRUE,
   id,
   save.matrix = FALSE,
-  verb = 1
+  verb = 1,
+  ...
 )
 }
 \arguments{
@@ -54,6 +55,10 @@ TODO: save.matrix is currently not implemented, since batch function
 returns a matrix only}
 
 \item{verb}{level of verbosity, 0: no output, 1: progress messages}
+
+\item{...}{further arguments to \code{\link{segmentClusters}} that
+are not varied, e.g. \code{Mn.fix}, \code{min.len},
+\code{min.len.fix} or \code{solver}.}
 }
 \value{
 Returns an object of class "segments", just as its base function

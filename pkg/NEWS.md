@@ -1,3 +1,51 @@
+# segmenTier 0.1.4.9000 (development version of 0.2)
+
+## New solver
+
+* `segmentClusters()` uses a new dynamic programming solver by default,
+  `calculateScoreViterbi()`, a recursion over positions instead of
+  segments. Since all scoring functions ("icor", "ccor", "ccls") are
+  sums of position scores, it finds the same optimum and the same
+  segments as the original recursion, in O(nL) instead of O(n^2 L^2)
+  time for n positions and L clusters: the maximum over the previous
+  cluster needs only the best and the second-best score of the previous
+  position. On primseg436 it is 75x faster at n = 7,624 and 500x
+  faster at n = 30,496, and it segments n = 7.8 million positions in
+  9 seconds. New argument `solver` (`"auto"`, `"viterbi"`,
+  `"recursion"`) selects it; `"recursion"` runs `calculateScore()`.
+  Both solvers return the same `S` and `K` matrices, up to floating
+  point rounding, and use the same `backtrace()`.
+
+## Changed defaults (use `Mn.fix = FALSE, min.len.fix = FALSE` for 0.1.x results)
+
+* `Mn.fix = TRUE` is now the default: every nuisance segment is
+  penalized by `Mn`, see 0.1.4.
+* New arguments `min.len` and `min.len.fix`: with `min.len.fix = TRUE`
+  (default) every segment has a length of at least `min.len` (default
+  1, as in eq. 3 of Machné, Murray & Stadler 2017). Versions <= 0.1.4
+  had, by accident, a minimal length of 2 for all segments except the
+  first one, which could have length 1; `min.len.fix = FALSE` keeps
+  this rule. `calculateScore()` and `calculateScoreViterbi()` have the
+  corresponding arguments `minlen` and `legacy` (default `legacy =
+  TRUE`, as before).
+* `backtrace()`: new argument `keep.single`; length-1 segments were
+  removed with a warning, and are now kept when `min.len.fix = TRUE`.
+* On the CRAN example and the test data, the new defaults give the same
+  segments as 0.1.4.
+
+## Other changes
+
+* `calculateScore()` stored the total score `S(i,c)` as a single
+  precision float, which rounded scores (relative errors up to 1e-6
+  that accumulated along the sequence) and could change the choice
+  between tied starts `K(i,c)`. It now uses double precision. On the
+  test data no segment changes.
+* `calculateScore()`: `M` and `Mn` were truncated to integers; they are
+  now used as given.
+* `segmentCluster.batch()` passes further arguments (`...`), e.g.
+  `Mn.fix`, `min.len` or `solver`, to `segmentClusters()`.
+* `segmentClusters()` checks `Mn.fix`, `min.len.fix` and `min.len`.
+
 # segmenTier 0.1.4
 
 ## Bug fixes and new options

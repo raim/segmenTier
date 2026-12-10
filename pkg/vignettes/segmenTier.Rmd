@@ -61,7 +61,20 @@ minimal segment lengths. The algorithm maximizes scores for breakpoints
 at which maximal inter-segment similarities are reached when
 switching between two distinct clusters at positions $j$ 
 ("$\max_{\beta\ne\alpha}$"). This recursion is implemented in `Rcpp`
-for efficiency, and directly available as function `calculateScore`.
+and directly available as function `calculateScore`.
+
+Since all scoring functions of `segmenTier` are sums over positions,
+the same optimum is found by a recursion over positions: a segment of
+cluster $\alpha$ ending at $k$ either extends the segment ending at
+$k-1$, or opens a new segment after the best segmentation ending in
+another cluster, which costs $M$. This is a Viterbi decoding with a
+switch penalty, and the maximum over $\beta\ne\alpha$ only needs the
+best and the second-best score at position $k-1$. Since version 0.2,
+`segmentClusters` uses this solver by default (`calculateScoreViterbi`,
+option `solver`). It takes time linear in the sequence length, instead
+of quadratic, and segments whole genomes in seconds. A minimal segment
+length (argument `min.len`) is handled by counting the length of the
+current segment up to `min.len`.
 
 Back-tracing the maximal scores $S_{k,\alpha}$, function `backtrace`,
 then provides both segment borders and segment cluster
@@ -145,7 +158,8 @@ Additionally, one can define a nuisance cluster in pre-processing of
 the data, eg. total data values or data-cluster correlations below a
 certain threshold, and enforce such segments by using a higher
 similarity in combination with a lower length penalty (argument
-`Mn`). Argument `nui` of `segmentClusters` will be the self-similarity
+`Mn`, applied to all nuisance segments since version 0.2, see argument
+`Mn.fix`). Argument `nui` of `segmentClusters` will be the self-similarity
 of the nuisance segment, and `-nui` the nuisance similarity to all
 other clusters. The exponent `E` will also be applied to nuisance
 similarity `nui`.

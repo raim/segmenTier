@@ -173,16 +173,36 @@ clusterSegments <- function() {}
 #'     cut-off but defined as a penalty that must be "overcome" by
 #'     good score.
 #' @param Mn segment length penalty for nuisance cluster. Mn<M will
-#'     allow shorter distances between "real" segments; only used in
-#'     scoring functions "ccor" and "icor". Note: with the default
-#'     \code{Mn.fix=FALSE} (behaviour of versions <= 0.1.3) \code{Mn}
+#'     allow shorter distances between "real" segments. Note: with
+#'     \code{Mn.fix=FALSE} (behaviour of versions <= 0.1.4) \code{Mn}
 #'     only affects segments starting at the first position, see
 #'     \code{Mn.fix}.
-#' @param Mn.fix if \code{TRUE}, all segments of the nuisance cluster are
-#'     penalized by \code{Mn} (and all others by \code{M}), as
-#'     intended and described in Machne, Murray & Stadler (2017). The
-#'     default \code{FALSE} keeps the results of versions <= 0.1.3, where
-#'     the nuisance cluster used \code{M} except at the first position.
+#' @param Mn.fix if \code{TRUE} (default since 0.2), all segments of
+#'     the nuisance cluster are penalized by \code{Mn} (and all others
+#'     by \code{M}), as described in Machne, Murray & Stadler
+#'     (2017). \code{FALSE} reproduces versions <= 0.1.4, where the
+#'     nuisance cluster used \code{M} except at the first position,
+#'     and where \code{Mn} was used for the first cluster at the first
+#'     position even without a nuisance cluster.
+#' @param min.len minimal length of every segment (default 1, as in
+#'     eq. 3 of Machne, Murray & Stadler, 2017); only used if
+#'     \code{min.len.fix=TRUE}.
+#' @param min.len.fix if \code{TRUE} (default since 0.2), every segment
+#'     has a length of at least \code{min.len}. \code{FALSE} reproduces
+#'     versions <= 0.1.4, where segments had a minimal length of 2,
+#'     except the first segment, which could have length 1, and
+#'     \code{min.len} is ignored. To reproduce results of versions
+#'     <= 0.1.4, use \code{Mn.fix=FALSE, min.len.fix=FALSE}.
+#' @param solver the dynamic programming solver: "viterbi"
+#'     (\code{\link{calculateScoreViterbi}}) is a recursion over positions
+#'     in \eqn{O(n L\,m)} time, for \eqn{n} positions, \eqn{L} clusters
+#'     and minimal length \eqn{m}; "recursion"
+#'     (\code{\link{calculateScore}}) is the original segment-level
+#'     recursion, in \eqn{O(n^2 L^2)} time (or \eqn{O(n^2 L)} with
+#'     \code{min.len.fix=TRUE}). Both give the same results (up to
+#'     floating point rounding), since all scoring functions are sums of
+#'     position scores. The default "auto" uses "viterbi" whenever this
+#'     holds, which is currently always the case.
 #' @param a a cluster "dissimilarity" only used for pure cluster-based
 #'     scoring w/o cluster similarity measures in scoring function
 #'     "ccls".
@@ -233,7 +253,9 @@ clusterSegments <- function() {}
 segmentClusters <- function(seq, k=1, csim, E=1,
                             S="ccor", M=175, Mn=20, a=-2, nui=1,
                             nextmax=TRUE, multi="max",multib="max", 
-                            rm.nui=TRUE, save.matrix=FALSE, Mn.fix=FALSE,
+                            rm.nui=TRUE, save.matrix=FALSE, Mn.fix=TRUE,
+                            min.len=1, min.len.fix=TRUE,
+                            solver=c("auto", "viterbi", "recursion"),
                             verb=1) {
 
     ## timing currently only used in verbose mode
@@ -246,6 +268,18 @@ segmentClusters <- function(seq, k=1, csim, E=1,
     S <- match.arg(S, c("ccor", "icor", "ccls"))
     multi <- match.arg(multi, c("max", "min"))
     multib <- match.arg(multib, c("max", "min", "skip"))
+    solver <- match.arg(solver)
+    ## all scoring functions are sums of position scores, and there is
+    ## no maximal segment length: the Viterbi solver is exact
+    if ( solver=="auto" ) solver <- "viterbi"
+    for ( pn in c("Mn.fix", "min.len.fix") ) {
+        pv <- get(pn)
+        if ( !is.logical(pv) || length(pv)!=1 || is.na(pv) )
+            stop("'", pn, "' must be TRUE or FALSE")
+    }
+    if ( !is.numeric(min.len) || length(min.len)!=1 ||
+         !is.finite(min.len) || min.len<1 || min.len!=round(min.len) )
+        stop("'min.len' must be a single integer >= 1")
     for ( pn in c("M", "Mn") ) {
         pv <- get(pn)
         if ( !is.numeric(pv) || length(pv)!=1 || !is.finite(pv) || pv<0 )
@@ -272,6 +306,8 @@ segmentClusters <- function(seq, k=1, csim, E=1,
     ## 1: set up sequence and data
     N <- length(seq)
     seqr <- seq
+    if ( min.len.fix && N < min.len )
+        stop("the sequence is shorter than 'min.len'")
 
     ## 1a: map to internal 1:K clustering:
     ## TODO: allow character clusters!?
@@ -353,16 +389,23 @@ segmentClusters <- function(seq, k=1, csim, E=1,
     ## TODO: handle Mn in scoring functions
     ## add official nuisance cluster
     ## nuisance cluster is internally cluster 1, i.e. csim column 0
-    SK<- calculateScore(seq=seqr, C=C, score=S, csim=csim,
-                        M=M, Mn=Mn, multi=multi,
-                        nuisance=ifelse(nui.present, 0, -1), fixMn=Mn.fix)
+    if ( verb>0 )
+        cat(paste("solver\t", solver, "\n", sep=""))
+    scoref <- switch(solver,
+                     viterbi=calculateScoreViterbi,
+                     recursion=calculateScore)
+    SK <- scoref(seq=seqr, C=C, score=S, csim=csim,
+                 M=M, Mn=Mn, multi=multi,
+                 nuisance=ifelse(nui.present, 0, -1), fixMn=Mn.fix,
+                 minlen=min.len, legacy=!min.len.fix)
 
     ## 3: back-tracing to generate segments
     if ( verb>0 ) {
         cat(paste("Backtracing\t", time(), "\n",sep=""))
         cat(paste("parameters\t", paste("multib:",multib,sep=""), "\n",sep=""))
     }
-    seg <- backtrace(S=SK$S, K=SK$K, multib=multib, nextmax=nextmax, verb=verb)
+    seg <- backtrace(S=SK$S, K=SK$K, multib=multib, nextmax=nextmax,
+                     keep.single=min.len.fix, verb=verb)
 
     ## 4: POST-PROCESSING
     ## remap: map back to original cluster names
@@ -414,6 +457,8 @@ segmentClusters <- function(seq, k=1, csim, E=1,
     ## TODO: only parameters used for selected scoring
     parms <- data.frame(k=k,
                         S=S, E=E, M=M, Mn=Mn, Mn.fix=Mn.fix,
+                        min.len=min.len, min.len.fix=min.len.fix,
+                        solver=solver,
                         a=a, nui=nui, multi=multi, 
                         nextmax=nextmax, multib=multib,
                         stringsAsFactors=FALSE)
@@ -447,9 +492,15 @@ segmentClusters <- function(seq, k=1, csim, E=1,
 #' "skip" the next unique k will be searched
 #' @param nextmax proceed backwards while score is increasing before
 #' opening a new segment
+#' @param keep.single keep segments of length 1 (\code{k==i}); the
+#' default \code{FALSE} removes them (with a warning), as in versions
+#' <= 0.1.4, where they could only occur at the first position.
+#' \code{\link{segmentClusters}} keeps them when every segment has a
+#' minimal length (\code{min.len.fix=TRUE}).
 #' @param verb print messages
 #' @export
-backtrace <- function(S, K, multib, nextmax=FALSE, verb=TRUE) {
+backtrace <- function(S, K, multib, nextmax=FALSE, keep.single=FALSE,
+                      verb=TRUE) {
 
     segments <- NULL
     i <- nrow(S)
@@ -510,7 +561,7 @@ backtrace <- function(S, K, multib, nextmax=FALSE, verb=TRUE) {
         
         ## ignore k==i segments
         ## NOTE this should only happen for obsolete k<=i instead of k<i
-        if ( i %in% k ) {
+        if ( !keep.single && i %in% k ) {
             w<- paste(i,"back-trace warning:",sum(k%in%i),"0 length segments\n")
             warnings <- warn(w,warnings,verb=verb)
             c <- c[k!=i]

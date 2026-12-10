@@ -26,9 +26,8 @@ cut-off but defined as a penalty that must be "overcome" by
 good score.}
 
 \item{Mn}{segment length penalty for nuisance cluster. Mn<M will
-allow shorter distances between "real" segments; only used in
-scoring functions "ccor" and "icor". Note: with the default
-\code{Mn.fix=FALSE} (behaviour of versions <= 0.1.3) \code{Mn}
+allow shorter distances between "real" segments. Note: with
+\code{Mn.fix=FALSE} (behaviour of versions <= 0.1.4) \code{Mn}
 only affects segments starting at the first position, see
 \code{Mn.fix}.}
 

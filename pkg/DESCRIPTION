@@ -1,8 +1,8 @@
 Package: segmenTier
 Type: Package
 Title: Similarity-Based Segmentation of Multidimensional Signals
-Version: 0.1.4
-Date: 2026-12-09
+Version: 0.1.4.9000
+Date: 2026-12-10
 Authors@R: c(person("Rainer", "Machne", role = c("aut", "cre"),
                    email = "rainer.machne@gmail.com",
                    comment = c(ORCID = "0000-0002-1274-5099")),

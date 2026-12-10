@@ -89,6 +89,16 @@ ccor <- function(k, j, c, seq, M, csim) {
 #' segments, are penalized by \code{M}. If \code{TRUE}, every segment of
 #' the nuisance cluster (column \code{nuisance}) is penalized by \code{Mn},
 #' and segments of all other clusters by \code{M}.
+#' @param minlen minimal length of every segment; only used if
+#' \code{legacy=FALSE}.
+#' @param legacy if \code{TRUE} (default), the recursion of versions
+#' <= 0.1.4 is used, where segments must have a length of at least 2,
+#' except the first segment, which may have length 1 (\code{minlen} is
+#' ignored). If \code{FALSE}, every segment must have length
+#' \code{minlen} or more, using the recursion of eq. 3 in Machne,
+#' Murray & Stadler (2017) with a minimal length; the maximum over the
+#' previous cluster then uses the best and second-best score of the
+#' previous position, which takes \eqn{O(n^2L)} time.
 #' @return Returns the total score matrix \code{S(i,c)} and the matrix 
 #' \code{K(i,c)} which stores the position \code{k} which delivered
 #' the maximal score at position \code{i}. This is used in the back-tracing
@@ -96,7 +106,44 @@ ccor <- function(k, j, c, seq, M, csim) {
 #' @references Machne, Murray & Stadler (2017)
 #'     <doi:10.1038/s41598-017-12401-8>
 #' @export
-calculateScore <- function(seq, C, score, csim, M, Mn, multi = "max", nuisance = 0L, fixMn = FALSE) {
-    .Call('_segmenTier_calculateScore', PACKAGE = 'segmenTier', seq, C, score, csim, M, Mn, multi, nuisance, fixMn)
+calculateScore <- function(seq, C, score, csim, M, Mn, multi = "max", nuisance = 0L, fixMn = FALSE, minlen = 1L, legacy = TRUE) {
+    .Call('_segmenTier_calculateScore', PACKAGE = 'segmenTier', seq, C, score, csim, M, Mn, multi, nuisance, fixMn, minlen, legacy)
+}
+
+#' segmenTier's dynamic programming routine as a Viterbi pass
+#'
+#' @details Computes the total score matrix \code{S(i,c)} and the
+#' back-tracing matrix \code{K(i,c)} of \code{\link{calculateScore}},
+#' but in \eqn{O(nL\,m)} instead of \eqn{O(n^2L^2)} time, for \eqn{n}
+#' positions, \eqn{L} clusters and minimal segment length \eqn{m}
+#' (\code{minlen}). This is exact for all scoring functions of
+#' segmenTier ("icor", "ccor", "ccls"), since their segment scores are
+#' sums of position scores: then the segment-level recursion is a
+#' Viterbi recursion over positions, where a new segment pays the
+#' penalty of its cluster, and \code{minlen} is handled by run-length
+#' states (lengths \eqn{1, \dots, m-1} and \eqn{\geq m}) for each
+#' cluster. The maximum over the previous cluster only needs the best
+#' and the second-best score of the previous position.
+#'
+#' With \code{legacy=TRUE} (default) it reproduces the recursion of
+#' versions <= 0.1.4: a minimal length of 2, except for the first
+#' segment, which may have length 1. With \code{legacy=FALSE} every
+#' segment must have at least length \code{minlen}. Arguments and
+#' return value are as in \code{\link{calculateScore}}, which is kept
+#' as the reference implementation (option \code{solver="recursion"}
+#' of \code{\link{segmentClusters}}). Results agree up to floating
+#' point rounding (the sums are accumulated in a different order).
+#' @inheritParams calculateScore
+#' @return Returns the total score matrix \code{S(i,c)}, the
+#' back-tracing matrix \code{K(i,c)}, and the cumulative scores
+#' \code{S1(i,c)} of a first segment from 1 to \code{i}, as
+#' \code{\link{calculateScore}}. \code{S(i,c)} is \code{-Inf} (and
+#' \code{K(i,c)} is \code{NA}) where no segmentation of
+#' \code{1..i} ends in cluster \code{c}.
+#' @references Machne, Murray & Stadler (2017)
+#'     <doi:10.1038/s41598-017-12401-8>
+#' @export
+calculateScoreViterbi <- function(seq, C, score, csim, M, Mn, multi = "max", nuisance = 0L, fixMn = FALSE, minlen = 1L, legacy = TRUE) {
+    .Call('_segmenTier_calculateScoreViterbi', PACKAGE = 'segmenTier', seq, C, score, csim, M, Mn, multi, nuisance, fixMn, minlen, legacy)
 }
 

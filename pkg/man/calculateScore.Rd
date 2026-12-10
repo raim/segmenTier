@@ -13,7 +13,9 @@ calculateScore(
   Mn,
   multi = "max",
   nuisance = 0L,
-  fixMn = FALSE
+  fixMn = FALSE,
+  minlen = 1L,
+  legacy = TRUE
 )
 }
 \arguments{
@@ -53,6 +55,18 @@ at the first position, while all other segments, including nuisance
 segments, are penalized by \code{M}. If \code{TRUE}, every segment of
 the nuisance cluster (column \code{nuisance}) is penalized by \code{Mn},
 and segments of all other clusters by \code{M}.}
+
+\item{minlen}{minimal length of every segment; only used if
+\code{legacy=FALSE}.}
+
+\item{legacy}{if \code{TRUE} (default), the recursion of versions
+<= 0.1.4 is used, where segments must have a length of at least 2,
+except the first segment, which may have length 1 (\code{minlen} is
+ignored). If \code{FALSE}, every segment must have length
+\code{minlen} or more, using the recursion of eq. 3 in Machne,
+Murray & Stadler (2017) with a minimal length; the maximum over the
+previous cluster then uses the best and second-best score of the
+previous position, which takes \eqn{O(n^2L)} time.}
 }
 \value{
 Returns the total score matrix \code{S(i,c)} and the matrix 

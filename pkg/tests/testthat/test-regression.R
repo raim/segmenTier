@@ -30,18 +30,22 @@ test_that("clusterTimeseries returns a clustering of the slice", {
     expect_setequal(unique(cset$clusters[cset$clusters[, 1] != 0, 1]), 1:6)
 })
 
-test_that("segmentClusters reproduces frozen segments (default Mn.fix=FALSE)", {
+test_that("segmentClusters reproduces frozen segments (legacy settings)", {
     exp <- expected_results()
     cases <- seg_cases()
     for (id in names(cases))
-        expect_equal(run_seg_case(exp$cset, cases[[id]]), exp$segments[[id]],
-                     label = id)
+        for (solver in c("viterbi", "recursion"))
+            expect_equal(legacy_seg_case(exp$cset, cases[[id]],
+                                         solver = solver),
+                         exp$segments[[id]],
+                         label = paste(id, solver))
 })
 
 test_that("segmentClusters with a plain cluster vector and ccls", {
     exp <- expected_results()
     seq <- exp$cset$clusters[, 1]
     expect_equal(segmentClusters(seq = seq, S = "ccls", M = 100, E = 2,
-                                 nui = 3, verb = 0)$segments,
+                                 nui = 3, Mn.fix = FALSE, min.len.fix = FALSE,
+                                 verb = 0)$segments,
                  exp$segments$ccls)
 })

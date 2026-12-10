@@ -4,7 +4,7 @@
 \alias{backtrace}
 \title{Back-tracing step of the \code{segmenTier} algorithm.}
 \usage{
-backtrace(S, K, multib, nextmax = FALSE, verb = TRUE)
+backtrace(S, K, multib, nextmax = FALSE, keep.single = FALSE, verb = TRUE)
 }
 \arguments{
 \item{S}{matrix S, containing the local scores}
@@ -17,6 +17,12 @@ shortest k ("max") or the longest k ("min"); if \code{multib} is set to
 
 \item{nextmax}{proceed backwards while score is increasing before
 opening a new segment}
+
+\item{keep.single}{keep segments of length 1 (\code{k==i}); the
+default \code{FALSE} removes them (with a warning), as in versions
+<= 0.1.4, where they could only occur at the first position.
+\code{\link{segmentClusters}} keeps them when every segment has a
+minimal length (\code{min.len.fix=TRUE}).}
 
 \item{verb}{print messages}
 }

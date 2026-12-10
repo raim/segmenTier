@@ -29,3 +29,22 @@ test_that("seq must be an integer cluster sequence or a clustering", {
     expect_s3_class(segmentClusters(sq, S = "ccls", M = 3, verb = 0),
                     "segments")
 })
+
+test_that("min.len, min.len.fix, Mn.fix and solver are checked", {
+    expect_error(segmentClusters(sq, S = "ccls", min.len = 0, verb = 0),
+                 "'min.len' must be")
+    expect_error(segmentClusters(sq, S = "ccls", min.len = 1.5, verb = 0),
+                 "'min.len' must be")
+    expect_error(segmentClusters(sq, S = "ccls", min.len = 41, verb = 0),
+                 "shorter than 'min.len'")
+    expect_error(segmentClusters(sq, S = "ccls", min.len.fix = NA, verb = 0),
+                 "'min.len.fix' must be")
+    expect_error(segmentClusters(sq, S = "ccls", Mn.fix = "yes", verb = 0),
+                 "'Mn.fix' must be")
+    expect_error(segmentClusters(sq, S = "ccls", solver = "fast", verb = 0),
+                 "should be one of")
+    ## the legacy length rule ignores min.len
+    expect_s3_class(segmentClusters(sq, S = "ccls", min.len = 41,
+                                    min.len.fix = FALSE, M = 3, verb = 0),
+                    "segments")
+})

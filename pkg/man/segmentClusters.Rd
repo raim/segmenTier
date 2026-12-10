@@ -19,7 +19,10 @@ segmentClusters(
   multib = "max",
   rm.nui = TRUE,
   save.matrix = FALSE,
-  Mn.fix = FALSE,
+  Mn.fix = TRUE,
+  min.len = 1,
+  min.len.fix = TRUE,
+  solver = c("auto", "viterbi", "recursion"),
   verb = 1
 )
 }
@@ -55,9 +58,8 @@ cut-off but defined as a penalty that must be "overcome" by
 good score.}
 
 \item{Mn}{segment length penalty for nuisance cluster. Mn<M will
-allow shorter distances between "real" segments; only used in
-scoring functions "ccor" and "icor". Note: with the default
-\code{Mn.fix=FALSE} (behaviour of versions <= 0.1.3) \code{Mn}
+allow shorter distances between "real" segments. Note: with
+\code{Mn.fix=FALSE} (behaviour of versions <= 0.1.4) \code{Mn}
 only affects segments starting at the first position, see
 \code{Mn.fix}.}
 
@@ -83,11 +85,35 @@ phase, either "min" (default), "max" or "skip"}
 the backtracing matrix \code{K(i,c)}; useful in testing stage
 or for debugging or illustration of the algorithm;}
 
-\item{Mn.fix}{if \code{TRUE}, all segments of the nuisance cluster are
-penalized by \code{Mn} (and all others by \code{M}), as
-intended and described in Machne, Murray & Stadler (2017). The
-default \code{FALSE} keeps the results of versions <= 0.1.3, where
-the nuisance cluster used \code{M} except at the first position.}
+\item{Mn.fix}{if \code{TRUE} (default since 0.2), all segments of
+the nuisance cluster are penalized by \code{Mn} (and all others
+by \code{M}), as described in Machne, Murray & Stadler
+(2017). \code{FALSE} reproduces versions <= 0.1.4, where the
+nuisance cluster used \code{M} except at the first position,
+and where \code{Mn} was used for the first cluster at the first
+position even without a nuisance cluster.}
+
+\item{min.len}{minimal length of every segment (default 1, as in
+eq. 3 of Machne, Murray & Stadler, 2017); only used if
+\code{min.len.fix=TRUE}.}
+
+\item{min.len.fix}{if \code{TRUE} (default since 0.2), every segment
+has a length of at least \code{min.len}. \code{FALSE} reproduces
+versions <= 0.1.4, where segments had a minimal length of 2,
+except the first segment, which could have length 1, and
+\code{min.len} is ignored. To reproduce results of versions
+<= 0.1.4, use \code{Mn.fix=FALSE, min.len.fix=FALSE}.}
+
+\item{solver}{the dynamic programming solver: "viterbi"
+(\code{\link{calculateScoreViterbi}}) is a recursion over positions
+in \eqn{O(n L\,m)} time, for \eqn{n} positions, \eqn{L} clusters
+and minimal length \eqn{m}; "recursion"
+(\code{\link{calculateScore}}) is the original segment-level
+recursion, in \eqn{O(n^2 L^2)} time (or \eqn{O(n^2 L)} with
+\code{min.len.fix=TRUE}). Both give the same results (up to
+floating point rounding), since all scoring functions are sums of
+position scores. The default "auto" uses "viterbi" whenever this
+holds, which is currently always the case.}
 
 \item{verb}{level of verbosity, 0: no output, 1: progress messages}
 }

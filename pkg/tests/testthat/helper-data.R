@@ -25,5 +25,9 @@ run_seg_case <- function(cset, case, ...)
     segmentClusters(seq = cset, S = case$S, M = case$M, E = case$E,
                     nui = case$nui, verb = 0, ...)$segments
 
+## the settings of versions <= 0.1.4, used for the frozen results
+legacy_seg_case <- function(cset, case, ...)
+    run_seg_case(cset, case, Mn.fix = FALSE, min.len.fix = FALSE, ...)
+
 expected_results <- function()
     readRDS(test_path("_data", "expected.rds"))

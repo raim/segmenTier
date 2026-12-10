@@ -5,9 +5,10 @@ test_that("Mn.fix=FALSE: Mn only matters for segments starting at 1", {
     case <- seg_cases()$icor_M30
     ## the nuisance stretch lies inside the slice, not at position 1,
     ## so with the old behaviour Mn has no effect
-    a <- run_seg_case(exp$cset, case)
+    a <- legacy_seg_case(exp$cset, case)
     b <- segmentClusters(seq = exp$cset, S = "icor", M = 30, E = 2, nui = 3,
-                         Mn = 1, verb = 0)$segments
+                         Mn = 1, Mn.fix = FALSE, min.len.fix = FALSE,
+                         verb = 0)$segments
     expect_equal(a, b)
 })
 

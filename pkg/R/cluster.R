@@ -1055,6 +1055,9 @@ setVarySettings <- function(E=c(1,3),
 #' TODO: save.matrix is currently not implemented, since batch function
 #' returns a matrix only
 #' @param verb level of verbosity, 0: no output, 1: progress messages
+#' @param ... further arguments to \code{\link{segmentClusters}} that
+#'     are not varied, e.g. \code{Mn.fix}, \code{min.len},
+#'     \code{min.len.fix} or \code{solver}.
 #' @return Returns an object of class "segments", just as its base function
 #' \code{\link{segmentClusters}}, but the main segment table, list item
 #' "segments", is a \code{\link[base:data.frame]{data.frame}} with additional
@@ -1096,7 +1099,7 @@ setVarySettings <- function(E=c(1,3),
 segmentCluster.batch <- function(cset, varySettings=setVarySettings(),
                                  fuse.threshold=0.2, rm.nui=TRUE, 
                                  type.name, short.name=TRUE, id,
-                                 save.matrix=FALSE, verb=1) {
+                                 save.matrix=FALSE, verb=1, ...) {
 
     ## TODO: allow defaults; getSettings to get full list!
 
@@ -1219,7 +1222,8 @@ segmentCluster.batch <- function(cset, varySettings=setVarySettings(),
         seg <-segmentClusters(seq=seq,csim=csim,E=E,
                               S=S,M=M,Mn=Mn,nui=nui,a=a,
                               multi=multi,multib=multib,nextmax=nextmax,
-                              save.matrix=save.matrix,rm.nui=rm.nui,verb=verb)
+                              save.matrix=save.matrix,rm.nui=rm.nui,verb=verb,
+                              ...)
 
         ## retrieve algo-internal vectors and matrices
         ## S1: s(1,i,C) - scoring function from j=1 to i

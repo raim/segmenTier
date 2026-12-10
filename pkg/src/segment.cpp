@@ -1,4 +1,5 @@
 #include <Rcpp.h>
+#include <limits>
 using namespace Rcpp;
 
 
@@ -7,12 +8,12 @@ using namespace Rcpp;
 
 // define function pointer to switch scoring function
 typedef double (*scorefun)(int k, int j, int c, NumericVector seq,
-			   int M, NumericMatrix csim);
+			   double M, NumericMatrix csim);
 
 // s(i, j, C) = -M + sum_{k=i}^j( \sigma(x_k, C)  )
 // [[Rcpp::export]]
 double icor(int k, int j, int c, NumericVector seq,
-	    int M, NumericMatrix csim) {
+	    double M, NumericMatrix csim) {
   
   // sum of similarities of positions i:j to cluster c
   // where k is the running index from k=i to k<=j
@@ -30,7 +31,7 @@ double icor(int k, int j, int c, NumericVector seq,
 // rest is 0
 // [[Rcpp::export]]
 double ccor(int k, int j, int c, NumericVector seq,
-	    int M, NumericMatrix csim) {
+	    double M, NumericMatrix csim) {
 
   // sum of similarities of clusters at positions i:j to cluster c
   // where k is the running index from k=i to k<=j
@@ -55,6 +56,77 @@ XPtr<scorefun> getScorefun(std::string fstr) {
 
 
 
+
+
+// Segment-level recursion with a minimal length for every segment:
+// S(i,c) = max_{j <= i-minlen+1} [ P(j-1,c) + s(j,i,c) - M_c ],
+// with P(-1,c) = 0 (empty prefix) and P(j-1,c) = max_{d!=c} S(j-1,d).
+// S(i,c) = -Inf if no segmentation of 1..i ends in a segment of c.
+// Used by calculateScore(legacy=FALSE), as the O(n^2 L) reference for
+// calculateScoreViterbi().
+List calculateScoreMinlen(NumericVector seq, NumericVector C,
+			  std::string score, NumericMatrix csim,
+			  double M, double Mn, String multi, int nuisance,
+			  bool fixMn, int minlen) {
+
+  const double NEGINF = -std::numeric_limits<double>::infinity();
+  const int N = seq.length();
+  const int L = C.length();
+  if ( minlen<1 ) stop("'minlen' must be >= 1");
+  if ( score=="ccls" ) score = "ccor";
+  const bool isicor = score=="icor";
+  if ( !isicor && score!="ccor" )
+    stop("unknown scoring function '%s'", score);
+  const bool shorter = multi=="max";
+
+  NumericMatrix S(N,L), K(N,L), S1(N,L);
+  std::fill( S.begin(), S.end(), NEGINF );
+  std::fill( K.begin(), K.end(), NA_REAL );
+
+  // penalties of the first (pf) and all later (ps) segments
+  std::vector<double> pf(L, M), ps(L, M);
+  if ( fixMn ) {
+    if ( nuisance>=0 && nuisance<L ) pf[nuisance] = ps[nuisance] = Mn;
+  } else if ( L>0 ) pf[0] = Mn;
+
+  // cumulative position scores, S1(i,c) = s(1,i,c) - pf[c]
+  for ( int c=0; c<L; c++ ) 
+    for ( int i=0; i<N; i++ ) {
+      const int row = isicor ? i : (int)seq[i]-1;
+      S1(i,c) = (i==0 ? -pf[c] : S1(i-1,c)) + csim(row, c);
+    }
+
+  // best and second-best of each row, and the best column
+  std::vector<double> best(N, NEGINF), second(N, NEGINF);
+  std::vector<int> ibest(N, -1);
+
+  for ( int i=0; i<N; i++ ) {
+    for ( int c=0; c<L; c++ ) {
+      double mx = NEGINF;
+      double kmx = NA_REAL;
+      for ( int j=0; j<=i-minlen+1; j++ ) {
+	double v;
+	if ( j==0 ) v = S1(i,c);
+	else {
+	  const double pre = (c==ibest[j-1]) ? second[j-1] : best[j-1];
+	  if ( pre==NEGINF ) continue;
+	  v = pre + S1(i,c) - S1(j-1,c) - ps[c];
+	}
+	if ( v>mx || (shorter && v==mx && v>NEGINF) ) { mx = v; kmx = j+1; }
+      }
+      S(i,c) = mx;
+      K(i,c) = kmx;
+    }
+    for ( int d=0; d<L; d++ ) {
+      const double v = S(i,d);
+      if ( v>best[i] ) { second[i] = best[i]; best[i] = v; ibest[i] = d; }
+      else if ( v>second[i] ) second[i] = v;
+    }
+  }
+  return Rcpp::List::create(Rcpp::Named("S1") = S1,
+			    Rcpp::Named("S") = S,
+			    Rcpp::Named("K") = K);
+}
 
 // TODO: rm dependency on seq, since on seq.length is required here!
 // Note that \code{seq} is defined differently here then
@@ -112,6 +184,16 @@ XPtr<scorefun> getScorefun(std::string fstr) {
 //' segments, are penalized by \code{M}. If \code{TRUE}, every segment of
 //' the nuisance cluster (column \code{nuisance}) is penalized by \code{Mn},
 //' and segments of all other clusters by \code{M}.
+//' @param minlen minimal length of every segment; only used if
+//' \code{legacy=FALSE}.
+//' @param legacy if \code{TRUE} (default), the recursion of versions
+//' <= 0.1.4 is used, where segments must have a length of at least 2,
+//' except the first segment, which may have length 1 (\code{minlen} is
+//' ignored). If \code{FALSE}, every segment must have length
+//' \code{minlen} or more, using the recursion of eq. 3 in Machne,
+//' Murray & Stadler (2017) with a minimal length; the maximum over the
+//' previous cluster then uses the best and second-best score of the
+//' previous position, which takes \eqn{O(n^2L)} time.
 //' @return Returns the total score matrix \code{S(i,c)} and the matrix 
 //' \code{K(i,c)} which stores the position \code{k} which delivered
 //' the maximal score at position \code{i}. This is used in the back-tracing
@@ -121,8 +203,13 @@ XPtr<scorefun> getScorefun(std::string fstr) {
 //' @export
 // [[Rcpp::export]]
 List calculateScore(NumericVector seq, NumericVector C, 
-		    std::string score, NumericMatrix csim, int M, int Mn,
-		    String multi="max", int nuisance=0, bool fixMn=false) {
+		    std::string score, NumericMatrix csim, double M, double Mn,
+		    String multi="max", int nuisance=0, bool fixMn=false,
+		    int minlen=1, bool legacy=true) {
+
+  if ( !legacy )
+    return calculateScoreMinlen(seq, C, score, csim, M, Mn, multi,
+				nuisance, fixMn, minlen);
 
   // result matrices S(i,c) and K(i,c)
   int N = seq.length();  // TODO: get N and M from SM
@@ -151,12 +238,12 @@ List calculateScore(NumericVector seq, NumericVector C,
   // TODO: can this be done dynamically below?
   //       -> would avoid L loops over N
   // per-cluster length penalty, used for all segments if fixMn
-  std::vector<int> Mc(L, M);
+  std::vector<double> Mc(L, M);
   if ( fixMn && nuisance>=0 && nuisance<L ) Mc[nuisance] = Mn;
 
   for ( int c=0; c<L; c++ )  {
     
-    int m;
+    double m;
     if ( fixMn ) m = Mc[c];
     else if ( c==0 ) m = Mn; // old behaviour: column 0 at the first position
     else m = M;
@@ -201,8 +288,9 @@ List calculateScore(NumericVector seq, NumericVector C,
 	scr[j] += mxsj;
       }
       // max_j ( max_D ( S(j-1,D) + score(j,i,c) ) )
-      float mxsc = max( scr );
-      S(i,c) = mxsc; // TODO: why not directly max(scr) but via mxsc?
+      // NOTE: until 0.1.4 this was stored via a float, which rounded
+      // S(i,c) to single precision
+      S(i,c) = max( scr );
 
       // store which j was used for back-tracing
       if ( multi=="max" ) { 
