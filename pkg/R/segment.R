@@ -201,8 +201,9 @@ clusterSegments <- function() {}
 #'     recursion, in \eqn{O(n^2 L^2)} time (or \eqn{O(n^2 L)} with
 #'     \code{min.len.fix=TRUE}). Both give the same results (up to
 #'     floating point rounding), since all scoring functions are sums of
-#'     position scores. The default "auto" uses "viterbi" whenever this
-#'     holds, which is currently always the case.
+#'     position scores. The default "auto" currently always selects
+#'     "viterbi"; it is meant to select "recursion" for future scores
+#'     that are not sums of position scores, or a maximal length.
 #' @param a a cluster "dissimilarity" only used for pure cluster-based
 #'     scoring w/o cluster similarity measures in scoring function
 #'     "ccls".
@@ -211,9 +212,11 @@ clusterSegments <- function() {}
 #' @param nextmax go backwards while score is increasing before
 #'     opening a new segment, default is TRUE
 #' @param multi handling of multiple k with max. score in forward
-#'     phase, either "min" (default) or "max"
+#'     phase, either "max" (default, shorter segment) or "min";
+#'     scores within a relative tolerance of \eqn{10^{-9}} count as
+#'     ties
 #' @param multib handling of multiple k with max. score in back-trace
-#'     phase, either "min" (default), "max" or "skip"
+#'     phase, either "max" (default), "min" or "skip"
 #' @param rm.nui remove nuisance cluster segments from final results
 #' @param save.matrix store the total score matrix \code{S(i,c)} and
 #'     the backtracing matrix \code{K(i,c)}; useful in testing stage
@@ -329,6 +332,27 @@ segmentClusters <- function(seq, k=1, csim, E=1,
         diag(csim) <- 1 # Delta(C,C) = 1
         nui <- -a # csim will be expanded to contain nuisance below
     }
+
+    ## reduce the similarity matrix to the clusters present in seq, in
+    ## the order of the internal clusters 1..L (map); until 0.1.4 this
+    ## was only done when a nuisance cluster was present
+    if ( S %in% c("icor", "ccor") ) {
+        if ( missing(csim) || is.null(csim) )
+            stop("'csim' must be provided for scoring function \"", S, "\"")
+        cls <- as.numeric(names(map))
+        mx <- if ( length(cls)>0 ) max(cls) else 0
+        if ( S=="icor" ) {
+            if ( nrow(csim)!=N || ncol(csim)<mx )
+                stop("'csim' must have one row per position and ",
+                     "one column per cluster label (", mx, ")")
+            csim <- csim[, cls, drop=FALSE]
+        } else {
+            if ( nrow(csim)<mx || ncol(csim)<mx )
+                stop("'csim' must have one row and column per cluster ",
+                     "label (", mx, ")")
+            csim <- csim[cls, cls, drop=FALSE]
+        }
+    }
     
     ## 1b: add nuisance cluster if present:
     ## columns and rows are be added to the similarity matrices, using
@@ -346,8 +370,6 @@ segmentClusters <- function(seq, k=1, csim, E=1,
         
         if ( S=="icor" ) {
             ## cor(i,c) - similarity of position i to cluster medians
-            ## reduce passed matrix to actually present clusters
-            csim <- csim[,as.numeric(names(map))]
             ## add nuisance cluster
             csim <- cbind(rep(-nui,N),csim)
             csim[seqr==1,] <- -nui
@@ -355,9 +377,6 @@ segmentClusters <- function(seq, k=1, csim, E=1,
         }
         if ( S %in% c("ccor") ) {
             ## cor(c,c) - similarity of cluster medians
-            ## reduce passed matrix to actually present clusters
-            csim <- csim[as.numeric(names(map)),as.numeric(names(map)),
-                         drop=FALSE] # allow single cluster? or abort here?
             ## add nuisance cluster
             csim <- rbind(rep(-nui,nrow(csim)+1),
                           cbind(rep(-nui,nrow(csim)), csim))
@@ -376,6 +395,11 @@ segmentClusters <- function(seq, k=1, csim, E=1,
     ## the sign is re-added
     if ( E %% 2 < .Machine$double.eps^0.5 )
       csim <- sgn*csim # restore sign
+    ## NA would silently remove a cluster from the rest of the sequence
+    if ( any(!is.finite(csim)) )
+        stop("'csim' has NA or infinite values (after scaling by 'E') ",
+             "for positions or clusters in 'seq'; note that negative ",
+             "similarities with a non-integer 'E' give NaN")
            #warning("E should be odd: ", E)
  
     ## 2: calculate total scoring S(i,c) and backtracing K(i,c)
@@ -492,6 +516,9 @@ segmentClusters <- function(seq, k=1, csim, E=1,
 #' "skip" the next unique k will be searched
 #' @param nextmax proceed backwards while score is increasing before
 #' opening a new segment
+#' @details Scores within a relative tolerance of \eqn{10^{-9}}
+#' count as ties, both for the cluster with the maximal score and for
+#' \code{nextmax}.
 #' @param keep.single keep segments of length 1 (\code{k==i}); the
 #' default \code{FALSE} removes them (with a warning), as in versions
 #' <= 0.1.4, where they could only occur at the first position.
@@ -513,14 +540,14 @@ backtrace <- function(S, K, multib, nextmax=FALSE, keep.single=FALSE,
         ## unless multiple clusters deliver the maximal score
         
         ##  WHICH cluster(s) had max S at i?
-        c <- which(S[i,]==max(S[i,]))
+        c <- which(S[i,] >= tiemax(S[i,]))
         
         ## search next max(S[i,c]) over i--
         if ( nextmax ) {
-            while( i>0 & sum(S[i,c] <= S[i-1,c])==length(c) ) 
+            while( i>0 & sum(S[i,c] <= S[i-1,c] + tietol(S[i,c]))==length(c) ) 
               i <- i - 1
             ##  which cluster had max S at i?
-            c <- which(S[i,]==max(S[i,]))
+            c <- which(S[i,] >= tiemax(S[i,]))
         }
 
         ## FIND SEGMENT START
@@ -585,6 +612,12 @@ backtrace <- function(S, K, multib, nextmax=FALSE, keep.single=FALSE,
 }
 
 ### UTILS
+
+## ties in backtrace(): scores within a relative tolerance of 1e-9
+## (TIE_TOL in src/segmenTier.h) count as equal, since the solvers
+## accumulate sums in different orders
+tietol <- function(x) 1e-9 * pmax(1, abs(x))
+tiemax <- function(x) { mx <- max(x); mx - tietol(mx) }
 
 ## get segment table from \code{\link{segmentClusters}}
 ## @param x result object returned by function \code{\link{segmentClusters}}

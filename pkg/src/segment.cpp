@@ -1,5 +1,6 @@
 #include <Rcpp.h>
 #include <limits>
+#include "segmenTier.h"
 using namespace Rcpp;
 
 
@@ -58,6 +59,36 @@ XPtr<scorefun> getScorefun(std::string fstr) {
 
 
 
+
+// argument checks shared with calculateScoreViterbi, see segmenTier.h
+void check_score_input(const NumericVector& seq, int L,
+		       const std::string& score, const NumericMatrix& csim,
+		       const String& multi) {
+  const int N = seq.length();
+  if ( score!="icor" && score!="ccor" )
+    stop("unknown scoring function '%s'", score);
+  if ( multi!="max" && multi!="min" )
+    stop("'multi' must be \"max\" or \"min\"");
+  if ( score=="icor" ) {
+    if ( csim.nrow()<N || csim.ncol()<L )
+      stop("'csim' must have at least length(seq) rows and length(C) columns");
+    for ( int c=0; c<L; c++ )
+      for ( int i=0; i<N; i++ )
+	if ( !R_finite(csim(i,c)) )
+	  stop("'csim' has NA or infinite values");
+  } else {
+    if ( csim.ncol()<L )
+      stop("'csim' must have at least length(C) columns");
+    for ( int i=0; i<N; i++ )
+      if ( !(seq[i]>=1 && seq[i]<=csim.nrow()) )
+	stop("'seq' must contain cluster indices 1..nrow(csim)");
+    for ( int c=0; c<L; c++ )
+      for ( int r=0; r<csim.nrow(); r++ )
+	if ( !R_finite(csim(r,c)) )
+	  stop("'csim' has NA or infinite values");
+  }
+}
+
 // Segment-level recursion with a minimal length for every segment:
 // S(i,c) = max_{j <= i-minlen+1} [ P(j-1,c) + s(j,i,c) - M_c ],
 // with P(-1,c) = 0 (empty prefix) and P(j-1,c) = max_{d!=c} S(j-1,d).
@@ -74,9 +105,8 @@ List calculateScoreMinlen(NumericVector seq, NumericVector C,
   const int L = C.length();
   if ( minlen<1 ) stop("'minlen' must be >= 1");
   if ( score=="ccls" ) score = "ccor";
+  check_score_input(seq, L, score, csim, multi);
   const bool isicor = score=="icor";
-  if ( !isicor && score!="ccor" )
-    stop("unknown scoring function '%s'", score);
   const bool shorter = multi=="max";
 
   NumericMatrix S(N,L), K(N,L), S1(N,L);
@@ -100,22 +130,33 @@ List calculateScoreMinlen(NumericVector seq, NumericVector C,
   std::vector<double> best(N, NEGINF), second(N, NEGINF);
   std::vector<int> ibest(N, -1);
 
+  std::vector<double> v(N);
   for ( int i=0; i<N; i++ ) {
+    if ( (i & 0xff)==0 ) Rcpp::checkUserInterrupt();
     for ( int c=0; c<L; c++ ) {
+      // scores of all allowed starts j, and their maximum
+      const int jmax = i-minlen+1;
       double mx = NEGINF;
-      double kmx = NA_REAL;
-      for ( int j=0; j<=i-minlen+1; j++ ) {
-	double v;
-	if ( j==0 ) v = S1(i,c);
+      for ( int j=0; j<=jmax; j++ ) {
+	if ( j==0 ) v[j] = S1(i,c);
 	else {
 	  const double pre = (c==ibest[j-1]) ? second[j-1] : best[j-1];
-	  if ( pre==NEGINF ) continue;
-	  v = pre + S1(i,c) - S1(j-1,c) - ps[c];
+	  v[j] = pre==NEGINF ? NEGINF : pre + S1(i,c) - S1(j-1,c) - ps[c];
 	}
-	if ( v>mx || (shorter && v==mx && v>NEGINF) ) { mx = v; kmx = j+1; }
+	if ( v[j]>mx ) mx = v[j];
       }
       S(i,c) = mx;
-      K(i,c) = kmx;
+      if ( mx==NEGINF ) continue; // K stays NA
+      // the latest ("max") or earliest ("min") start within the
+      // tie tolerance of the maximum
+      const double lim = mx - tie_tol(mx);
+      if ( shorter ) {
+	for ( int j=jmax; j>=0; j-- )
+	  if ( v[j]>=lim ) { K(i,c) = j+1; break; }
+      } else {
+	for ( int j=0; j<=jmax; j++ )
+	  if ( v[j]>=lim ) { K(i,c) = j+1; break; }
+      }
     }
     for ( int d=0; d<L; d++ ) {
       const double v = S(i,d);
@@ -173,21 +214,23 @@ List calculateScoreMinlen(NumericVector seq, NumericVector C,
 //' (scoring function "icor")
 //' @param multi if multiple \code{k} are found which return the same maximal
 //' score, should the "max" (shorter segment) or "min" (longer segment) be used?
-//' This has little effect on real-life large data sets, since the situation
-//' will rarely occur. Default is "max".
+//' Scores within a relative tolerance of \eqn{10^{-9}} count as ties.
+//' Default is "max".
 //' @param nuisance 0-based column index of the nuisance cluster in
 //' \code{csim}, or -1 if no nuisance cluster is present; only used
-//' if \code{fixMn=TRUE}.
-//' @param fixMn if \code{FALSE} (default, behaviour of versions <= 0.1.3),
+//' if \code{fixMn=TRUE}. Note the default 0: pass -1 when there is no
+//' nuisance cluster.
+//' @param fixMn if \code{FALSE} (behaviour of versions <= 0.1.4),
 //' \code{Mn} is only applied to column 0 and only for segments starting
 //' at the first position, while all other segments, including nuisance
-//' segments, are penalized by \code{M}. If \code{TRUE}, every segment of
+//' segments, are penalized by \code{M}. If \code{TRUE} (default since
+//' 0.2, as in \code{\link{segmentClusters}}), every segment of
 //' the nuisance cluster (column \code{nuisance}) is penalized by \code{Mn},
 //' and segments of all other clusters by \code{M}.
 //' @param minlen minimal length of every segment; only used if
 //' \code{legacy=FALSE}.
-//' @param legacy if \code{TRUE} (default), the recursion of versions
-//' <= 0.1.4 is used, where segments must have a length of at least 2,
+//' @param legacy if \code{TRUE}, the recursion of versions
+//' <= 0.1.4 is used (the default until 0.1.4), where segments must have a length of at least 2,
 //' except the first segment, which may have length 1 (\code{minlen} is
 //' ignored). If \code{FALSE}, every segment must have length
 //' \code{minlen} or more, using the recursion of eq. 3 in Machne,
@@ -204,8 +247,8 @@ List calculateScoreMinlen(NumericVector seq, NumericVector C,
 // [[Rcpp::export]]
 List calculateScore(NumericVector seq, NumericVector C, 
 		    std::string score, NumericMatrix csim, double M, double Mn,
-		    String multi="max", int nuisance=0, bool fixMn=false,
-		    int minlen=1, bool legacy=true) {
+		    String multi="max", int nuisance=0, bool fixMn=true,
+		    int minlen=1, bool legacy=false) {
 
   if ( !legacy )
     return calculateScoreMinlen(seq, C, score, csim, M, Mn, multi,
@@ -229,6 +272,7 @@ List calculateScore(NumericVector seq, NumericVector C,
   // clusterSegments in segment.R
   if ( score=="ccls" ) 
     score = "ccor";
+  check_score_input(seq, L, score, csim, multi);
 
   // get scoring function
   XPtr<scorefun> xpfun = getScorefun(score);
@@ -257,9 +301,10 @@ List calculateScore(NumericVector seq, NumericVector C,
 
     // initialization (basis case) 
     // S(1,C) = s(1, 1, C) = −M + ∆(x1 , C) for C = C and S(1,C0) = 0. 
-    S(0,c) = S1(0,c); //note: this was 0 in prev. implementation !?
+    if ( N>0 ) S(0,c) = S1(0,c); //note: this was 0 in prev. implementation !?
     // S(2,C) = s(1, 2, C); since no max_{D!=C} S(j−1, D) is defined yet
-    S(1,c) = S1(1,c); // TODO: can this be solved below within the loop?
+    // (until 0.1.4 this was written out of bounds for N=1)
+    if ( N>1 ) S(1,c) = S1(1,c);
   }
 
   //S(i,C) = max_{j<=i} max_{D!=C} ( S(j−1, D) + s(j, i, C) )
@@ -290,17 +335,20 @@ List calculateScore(NumericVector seq, NumericVector C,
       // max_j ( max_D ( S(j-1,D) + score(j,i,c) ) )
       // NOTE: until 0.1.4 this was stored via a float, which rounded
       // S(i,c) to single precision
-      S(i,c) = max( scr );
+      const double mx = max( scr );
+      S(i,c) = mx;
 
-      // store which j was used for back-tracing
+      // store which j was used for back-tracing; scores within the
+      // tie tolerance of the maximum count as ties (until 0.1.4: exact)
+      const double lim = mx - tie_tol(mx);
       if ( multi=="max" ) { 
 	// "max" means the closest j from the left - shorter
 	// i.e. min(i-j)
-	NumericVector rcs = clone<NumericVector>(scr);
-	std::reverse(rcs.begin(), rcs.end());
-	K(i,c) = jmax - which_max( rcs );
+	for ( int j=jmax-1; j>=0; j-- )
+	  if ( scr[j]>=lim ) { K(i,c) = j+1; break; }
       } else {
-	K(i,c) = which_max( scr ) + 1;
+	for ( int j=0; j<jmax; j++ )
+	  if ( scr[j]>=lim ) { K(i,c) = j+1; break; }
       }
     }
   }

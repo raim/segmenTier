@@ -1179,6 +1179,7 @@ segmentCluster.batch <- function(cset, varySettings=setVarySettings(),
     ## run time
     elapsed <- rep(NA, nrow(params))
     
+    fixed.settings <- NULL
     ## TODO: convert this loop to lapply and try parallel use!
     ## TODO: redirect messages to msgfile or store in results
     for ( i in seq_len(nrow(params)) ) {
@@ -1224,6 +1225,9 @@ segmentCluster.batch <- function(cset, varySettings=setVarySettings(),
                               multi=multi,multib=multib,nextmax=nextmax,
                               save.matrix=save.matrix,rm.nui=rm.nui,verb=verb,
                               ...)
+        ## record the settings that are not varied (passed via ...)
+        fixed <- seg$settings[,c("Mn.fix","min.len","min.len.fix","solver")]
+        fixed.settings <- rbind(fixed.settings, fixed)
 
         ## retrieve algo-internal vectors and matrices
         ## S1: s(1,i,C) - scoring function from j=1 to i
@@ -1283,6 +1287,8 @@ segmentCluster.batch <- function(cset, varySettings=setVarySettings(),
     ## name all stored data!
     if ( save.matrix )
       names(SK) <- sgtypes
+    if ( !is.null(fixed.settings) ) 
+        params <- cbind(params, fixed.settings, stringsAsFactors=FALSE)
     rownames(params) <- names(seg.col) <- names(seg.srt) <- sgtypes
 
     ## store length of sequence

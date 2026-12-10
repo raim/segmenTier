@@ -1,5 +1,6 @@
 #include <Rcpp.h>
 #include <limits>
+#include "segmenTier.h"
 using namespace Rcpp;
 
 // Viterbi (position-level) solver for segmenTier's recursion.
@@ -8,23 +9,28 @@ using namespace Rcpp;
 // position scores, s(j,i,c) = sum_{k=j}^{i} sigma(k,c). Then the
 // segment-level recursion of calculateScore(),
 //
-//   S(i,c) = max_{j<i} [ max_{d!=c} S(j-1,d) + s(j,i,c) - M_c ],
+//   S(i,c) = max_{j <= i-m+1} [ max_{d!=c} S(j-1,d) + s(j,i,c) - M_c ],
 //
-// which takes O(n^2 L^2) time, has the same values as a first-order
-// recursion over positions with two states per cluster: a run of
-// length 1 (So) and a run of length >= 2 (S):
+// with minimal segment length m, which takes O(n^2 L) time or more,
+// has the same values as a recursion over positions with m states per
+// cluster: runs of length r = 1..m-1 (R_r), and S itself (length >= m):
 //
-//   So(i,c) = sigma(i,c) - M_c + max_{d!=c} S(i-1,d)
-//   S (i,c) = sigma(i,c) + max( S(i-1,c), So(i-1,c) )
+//   R_1(i,c) = sigma(i,c) - M_c + max_{d!=c} S(i-1,d)
+//   R_r(i,c) = sigma(i,c) + R_{r-1}(i-1,c)                 1 < r < m
+//   S  (i,c) = sigma(i,c) + max( S(i-1,c), R_{m-1}(i-1,c) )    (m > 1)
+//   S  (i,c) = sigma(i,c) + max( S(i-1,c), max_{d!=c} S(i-1,d) - M_c )
+//                                                               (m = 1)
 //
 // The max over d!=c needs only the best and second-best entry of row
-// i-1, so the whole pass is O(n L). See viterbi_math.pdf, Prop. 2.
+// i-1, so the whole pass is O(n L m). The legacy rule of versions
+// <= 0.1.4 is m = 2, except that a first segment of length 1 already
+// counts as complete. See viterbi_math.pdf, Prop. 1 and 2.
 //
 // The returned S and K equal those of calculateScore() (up to floating
 // point rounding), so backtrace() is used unchanged. K(i,c) is the
 // 1-based start of the segment ending at i in cluster c, and it is
-// propagated along the run: staying in c keeps K(i-1,c), opening a
-// run of length 2 at i-1 sets K(i,c) = i (1-based start i-1+1).
+// propagated along the run: staying in c keeps K(i-1,c), completing a
+// run that started at i-m+1 sets K(i,c) = i-m+2.
 
 //' segmenTier's dynamic programming routine as a Viterbi pass
 //'
@@ -41,14 +47,17 @@ using namespace Rcpp;
 //' cluster. The maximum over the previous cluster only needs the best
 //' and the second-best score of the previous position.
 //'
-//' With \code{legacy=TRUE} (default) it reproduces the recursion of
-//' versions <= 0.1.4: a minimal length of 2, except for the first
-//' segment, which may have length 1. With \code{legacy=FALSE} every
-//' segment must have at least length \code{minlen}. Arguments and
+//' With \code{legacy=FALSE} (default) every segment must have at
+//' least length \code{minlen}. With \code{legacy=TRUE} it reproduces
+//' the recursion of versions <= 0.1.4: a minimal length of 2, except
+//' for the first segment, which may have length 1. Arguments and
 //' return value are as in \code{\link{calculateScore}}, which is kept
 //' as the reference implementation (option \code{solver="recursion"}
-//' of \code{\link{segmentClusters}}). Results agree up to floating
-//' point rounding (the sums are accumulated in a different order).
+//' of \code{\link{segmentClusters}}). \code{S} agrees up to floating
+//' point rounding, since the sums are accumulated in a different
+//' order. Both solvers therefore treat scores within a relative
+//' tolerance of \eqn{10^{-9}} as ties when they choose \code{K} by the
+//' \code{multi} rule, so that they choose the same start.
 //' @inheritParams calculateScore
 //' @return Returns the total score matrix \code{S(i,c)}, the
 //' back-tracing matrix \code{K(i,c)}, and the cumulative scores
@@ -64,32 +73,19 @@ List calculateScoreViterbi(NumericVector seq, NumericVector C,
 			   std::string score, NumericMatrix csim,
 			   double M, double Mn,
 			   String multi="max", int nuisance=0,
-			   bool fixMn=false, int minlen=1, bool legacy=true) {
+			   bool fixMn=true, int minlen=1, bool legacy=false) {
 
   const double NEGINF = -std::numeric_limits<double>::infinity();
   const int N = seq.length();
   const int L = C.length();
 
   if ( score=="ccls" ) score = "ccor";
-  const bool isicor = score=="icor";
-  if ( !isicor && score!="ccor" )
-    stop("unknown scoring function '%s'", score);
-  if ( multi!="max" && multi!="min" )
-    stop("'multi' must be \"max\" or \"min\"");
+  // scoring function, multi, dimensions (csim is accessed without
+  // bounds checks) and NA in csim
+  check_score_input(seq, L, score, csim, multi);
   if ( !legacy && minlen<1 ) stop("'minlen' must be >= 1");
+  const bool isicor = score=="icor";
   const bool shorter = multi=="max"; // on ties take the later start
-
-  // check dimensions, since csim is accessed without bounds checks
-  if ( isicor ) {
-    if ( csim.nrow()<N || csim.ncol()<L )
-      stop("'csim' must have at least length(seq) rows and length(C) columns");
-  } else {
-    if ( csim.ncol()<L )
-      stop("'csim' must have at least length(C) columns");
-    for ( int i=0; i<N; i++ )
-      if ( !(seq[i]>=1 && seq[i]<=csim.nrow()) )
-	stop("'seq' must contain cluster indices 1..nrow(csim)");
-  }
 
   NumericMatrix S(N,L);  // best score of 1..i, last segment complete
   NumericMatrix K(N,L);  // 1-based start of that last segment
@@ -158,14 +154,18 @@ List calculateScoreViterbi(NumericVector seq, NumericVector C,
       // complete the run of length Lm-1 that started at i-Lm+1;
       // ties as in calculateScore: "max" takes the later start
       // (shorter segment), "min" the earlier one
-      double cmp = Lm==1 ? open : (i==0 ? NEGINF : R[nR-1][c] + sig);
-      if ( cmp>stay || (shorter && cmp==stay && cmp>NEGINF) ) {
-	S(i,c) = cmp;
-	K(i,c) = i - Lm + 2; // 1-based start i-Lm+1 +1
-      } else {
-	S(i,c) = stay;
-	K(i,c) = i==0 ? NA_REAL : K(i-1,c);
+      // scores within the tie tolerance count as ties
+      const double cmp = Lm==1 ? open : (i==0 ? NEGINF : R[nR-1][c] + sig);
+      bool take;
+      if ( cmp==NEGINF ) take = false;
+      else if ( stay==NEGINF ) take = true;
+      else {
+	const double tol = tie_tol(std::max(cmp, stay));
+	take = shorter ? cmp >= stay - tol : cmp > stay + tol;
       }
+      S(i,c) = std::max(cmp, stay);
+      if ( take ) K(i,c) = i - Lm + 2; // 1-based start i-Lm+1 +1
+      else K(i,c) = (stay==NEGINF) ? NA_REAL : K(i-1,c);
       // incomplete runs: length 1 opens at i, length r+1 extends r
       if ( nR>0 ) {
 	Rn[0][c] = (legacy && i==0) ? NEGINF : open;

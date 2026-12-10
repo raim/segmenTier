@@ -1,12 +1,50 @@
 # segmenTier 0.1.4.9000 (development version of 0.2)
 
+**Results change.** The new defaults (`Mn.fix = TRUE`, `min.len = 1`,
+`min.len.fix = TRUE`) give different segments for many inputs, in
+particular with a nuisance cluster or short segments; e.g. 91 of 100
+random blocky cluster sequences with nuisance segmented differently
+(ccls, M = 3, Mn = 1). The CRAN example and the test data happen to give
+the same segments. Use `Mn.fix = FALSE, min.len.fix = FALSE` to
+reproduce 0.1.x; the bug fixes below can still change results in rare
+cases.
+
+## Bug fixes
+
+* `segmentClusters()`: without a nuisance cluster (no 0 or NA in
+  `seq`), the similarity matrix `csim` was not reduced to the clusters
+  present in `seq`. Cluster labels were remapped to 1..L, but `csim`
+  kept its original rows and columns, so clusters were scored with the
+  similarities of other clusters, whenever a cluster label (e.g. 1) was
+  missing from `seq`, for "icor" and "ccor" (since 0.1). This happens,
+  for example, when a subrange of a genome-wide clustering is segmented
+  and has no nuisance position. With a `csim` smaller than the largest
+  label, the recursion read out of bounds. `csim` is now always
+  reduced, and its size is checked.
+* Ties: the two solvers sum the same terms in a different order, so
+  start positions with equal scores in exact arithmetic differed by
+  rounding errors, and the `multi` rule was applied to rounding noise.
+  This changed segments, e.g. on primseg436 with K = 8, ccor, M = 10.
+  `calculateScore()`, `calculateScoreViterbi()` and `backtrace()` now
+  treat scores within a relative tolerance of 1e-9 as ties; then both
+  solvers give identical `K` and segments, and follow `multi` exactly.
+* NA or infinite values in `csim` (also NaN from negative similarities
+  with a non-integer `E`) are an error. Before, one NA silently removed
+  a cluster from the rest of the sequence.
+* `calculateScore()` with the legacy rule wrote out of bounds for a
+  sequence of length 1. Sequences of length 1 now work in both solvers.
+* `calculateScore()` checks its arguments like `calculateScoreViterbi()`:
+  an unknown `score` or `multi`, a too small `csim` and cluster indices
+  outside `csim` are errors (an unknown `multi` was silently "min").
+
 ## New solver
 
 * `segmentClusters()` uses a new dynamic programming solver by default,
   `calculateScoreViterbi()`, a recursion over positions instead of
   segments. Since all scoring functions ("icor", "ccor", "ccls") are
   sums of position scores, it finds the same optimum and the same
-  segments as the original recursion, in O(nL) instead of O(n^2 L^2)
+  segments as the original recursion (up to rounding, see ties below),
+  in O(nL) instead of O(n^2 L^2)
   time for n positions and L clusters: the maximum over the previous
   cluster needs only the best and the second-best score of the previous
   position. On primseg436 it is 75x faster at n = 7,624 and 500x
@@ -26,12 +64,13 @@
   had, by accident, a minimal length of 2 for all segments except the
   first one, which could have length 1; `min.len.fix = FALSE` keeps
   this rule. `calculateScore()` and `calculateScoreViterbi()` have the
-  corresponding arguments `minlen` and `legacy` (default `legacy =
-  TRUE`, as before).
+  corresponding arguments `minlen` and `legacy`.
+* The low-level functions `calculateScore()` and
+  `calculateScoreViterbi()` have the same defaults as
+  `segmentClusters()`: `fixMn = TRUE, minlen = 1, legacy = FALSE`.
+  Pass `fixMn = FALSE, legacy = TRUE` for the recursion of 0.1.x.
 * `backtrace()`: new argument `keep.single`; length-1 segments were
   removed with a warning, and are now kept when `min.len.fix = TRUE`.
-* On the CRAN example and the test data, the new defaults give the same
-  segments as 0.1.4.
 
 ## Other changes
 
@@ -43,7 +82,9 @@
 * `calculateScore()`: `M` and `Mn` were truncated to integers; they are
   now used as given.
 * `segmentCluster.batch()` passes further arguments (`...`), e.g.
-  `Mn.fix`, `min.len` or `solver`, to `segmentClusters()`.
+  `Mn.fix`, `min.len` or `solver`, to `segmentClusters()`, and records
+  them in `$settings`.
+* Documentation: the defaults of `multi` and `multib` are "max".
 * `segmentClusters()` checks `Mn.fix`, `min.len.fix` and `min.len`.
 
 # segmenTier 0.1.4

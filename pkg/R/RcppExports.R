@@ -78,21 +78,23 @@ ccor <- function(k, j, c, seq, M, csim) {
 #' (scoring function "icor")
 #' @param multi if multiple \code{k} are found which return the same maximal
 #' score, should the "max" (shorter segment) or "min" (longer segment) be used?
-#' This has little effect on real-life large data sets, since the situation
-#' will rarely occur. Default is "max".
+#' Scores within a relative tolerance of \eqn{10^{-9}} count as ties.
+#' Default is "max".
 #' @param nuisance 0-based column index of the nuisance cluster in
 #' \code{csim}, or -1 if no nuisance cluster is present; only used
-#' if \code{fixMn=TRUE}.
-#' @param fixMn if \code{FALSE} (default, behaviour of versions <= 0.1.3),
+#' if \code{fixMn=TRUE}. Note the default 0: pass -1 when there is no
+#' nuisance cluster.
+#' @param fixMn if \code{FALSE} (behaviour of versions <= 0.1.4),
 #' \code{Mn} is only applied to column 0 and only for segments starting
 #' at the first position, while all other segments, including nuisance
-#' segments, are penalized by \code{M}. If \code{TRUE}, every segment of
+#' segments, are penalized by \code{M}. If \code{TRUE} (default since
+#' 0.2, as in \code{\link{segmentClusters}}), every segment of
 #' the nuisance cluster (column \code{nuisance}) is penalized by \code{Mn},
 #' and segments of all other clusters by \code{M}.
 #' @param minlen minimal length of every segment; only used if
 #' \code{legacy=FALSE}.
-#' @param legacy if \code{TRUE} (default), the recursion of versions
-#' <= 0.1.4 is used, where segments must have a length of at least 2,
+#' @param legacy if \code{TRUE}, the recursion of versions
+#' <= 0.1.4 is used (the default until 0.1.4), where segments must have a length of at least 2,
 #' except the first segment, which may have length 1 (\code{minlen} is
 #' ignored). If \code{FALSE}, every segment must have length
 #' \code{minlen} or more, using the recursion of eq. 3 in Machne,
@@ -106,7 +108,7 @@ ccor <- function(k, j, c, seq, M, csim) {
 #' @references Machne, Murray & Stadler (2017)
 #'     <doi:10.1038/s41598-017-12401-8>
 #' @export
-calculateScore <- function(seq, C, score, csim, M, Mn, multi = "max", nuisance = 0L, fixMn = FALSE, minlen = 1L, legacy = TRUE) {
+calculateScore <- function(seq, C, score, csim, M, Mn, multi = "max", nuisance = 0L, fixMn = TRUE, minlen = 1L, legacy = FALSE) {
     .Call('_segmenTier_calculateScore', PACKAGE = 'segmenTier', seq, C, score, csim, M, Mn, multi, nuisance, fixMn, minlen, legacy)
 }
 
@@ -125,14 +127,17 @@ calculateScore <- function(seq, C, score, csim, M, Mn, multi = "max", nuisance =
 #' cluster. The maximum over the previous cluster only needs the best
 #' and the second-best score of the previous position.
 #'
-#' With \code{legacy=TRUE} (default) it reproduces the recursion of
-#' versions <= 0.1.4: a minimal length of 2, except for the first
-#' segment, which may have length 1. With \code{legacy=FALSE} every
-#' segment must have at least length \code{minlen}. Arguments and
+#' With \code{legacy=FALSE} (default) every segment must have at
+#' least length \code{minlen}. With \code{legacy=TRUE} it reproduces
+#' the recursion of versions <= 0.1.4: a minimal length of 2, except
+#' for the first segment, which may have length 1. Arguments and
 #' return value are as in \code{\link{calculateScore}}, which is kept
 #' as the reference implementation (option \code{solver="recursion"}
-#' of \code{\link{segmentClusters}}). Results agree up to floating
-#' point rounding (the sums are accumulated in a different order).
+#' of \code{\link{segmentClusters}}). \code{S} agrees up to floating
+#' point rounding, since the sums are accumulated in a different
+#' order. Both solvers therefore treat scores within a relative
+#' tolerance of \eqn{10^{-9}} as ties when they choose \code{K} by the
+#' \code{multi} rule, so that they choose the same start.
 #' @inheritParams calculateScore
 #' @return Returns the total score matrix \code{S(i,c)}, the
 #' back-tracing matrix \code{K(i,c)}, and the cumulative scores
@@ -143,7 +148,7 @@ calculateScore <- function(seq, C, score, csim, M, Mn, multi = "max", nuisance =
 #' @references Machne, Murray & Stadler (2017)
 #'     <doi:10.1038/s41598-017-12401-8>
 #' @export
-calculateScoreViterbi <- function(seq, C, score, csim, M, Mn, multi = "max", nuisance = 0L, fixMn = FALSE, minlen = 1L, legacy = TRUE) {
+calculateScoreViterbi <- function(seq, C, score, csim, M, Mn, multi = "max", nuisance = 0L, fixMn = TRUE, minlen = 1L, legacy = FALSE) {
     .Call('_segmenTier_calculateScoreViterbi', PACKAGE = 'segmenTier', seq, C, score, csim, M, Mn, multi, nuisance, fixMn, minlen, legacy)
 }
 

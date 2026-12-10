@@ -31,3 +31,8 @@ back-tracing step: collect clustered segments from the scoring matrix
 \code{S(i,c)} by back-tracing the position \code{j=k} which delivered
 the maximal score at position \code{i}.
 }
+\details{
+Scores within a relative tolerance of \eqn{10^{-9}}
+count as ties, both for the cluster with the maximal score and for
+\code{nextmax}.
+}

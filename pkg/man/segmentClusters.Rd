@@ -74,10 +74,12 @@ in the cluster similarity matrices}
 opening a new segment, default is TRUE}
 
 \item{multi}{handling of multiple k with max. score in forward
-phase, either "min" (default) or "max"}
+phase, either "max" (default, shorter segment) or "min";
+scores within a relative tolerance of \eqn{10^{-9}} count as
+ties}
 
 \item{multib}{handling of multiple k with max. score in back-trace
-phase, either "min" (default), "max" or "skip"}
+phase, either "max" (default), "min" or "skip"}
 
 \item{rm.nui}{remove nuisance cluster segments from final results}
 
@@ -112,8 +114,9 @@ and minimal length \eqn{m}; "recursion"
 recursion, in \eqn{O(n^2 L^2)} time (or \eqn{O(n^2 L)} with
 \code{min.len.fix=TRUE}). Both give the same results (up to
 floating point rounding), since all scoring functions are sums of
-position scores. The default "auto" uses "viterbi" whenever this
-holds, which is currently always the case.}
+position scores. The default "auto" currently always selects
+"viterbi"; it is meant to select "recursion" for future scores
+that are not sums of position scores, or a maximal length.}
 
 \item{verb}{level of verbosity, 0: no output, 1: progress messages}
 }

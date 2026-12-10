@@ -42,10 +42,12 @@ in the cluster similarity matrices}
 opening a new segment, default is TRUE}
 
 \item{multi}{handling of multiple k with max. score in forward
-phase, either "min" (default) or "max"}
+phase, either "max" (default, shorter segment) or "min";
+scores within a relative tolerance of \eqn{10^{-9}} count as
+ties}
 
 \item{multib}{handling of multiple k with max. score in back-trace
-phase, either "min" (default), "max" or "skip"}
+phase, either "max" (default), "min" or "skip"}
 }
 \value{
 Returns a parameter settings structure that can be used
