@@ -6,8 +6,9 @@
 ## best score of all segmentations of 1..n by brute force, ending in
 ## cluster c; sig: n x L position scores; pf, ps: penalties of the
 ## first and of all later segments; legacy: segments >= 2, except the
-## first one; otherwise all segments >= minlen
+## first one; otherwise segments of cluster c >= minlen[c]
 brute_force <- function(sig, pf, ps, minlen = 1, legacy = FALSE) {
+    minlen <- rep_len(minlen, ncol(sig))
     n <- nrow(sig); L <- ncol(sig)
     best <- rep(-Inf, L)
     rec <- function(start, prev, score, first) {
@@ -15,10 +16,10 @@ brute_force <- function(sig, pf, ps, minlen = 1, legacy = FALSE) {
             best[prev] <<- max(best[prev], score)
             return(invisible())
         }
-        ml <- if (legacy) (if (first) 1 else 2) else minlen
-        if (start + ml - 1 > n) return(invisible())
         for (c in seq_len(L)) {
             if (!first && c == prev) next
+            ml <- if (legacy) (if (first) 1 else 2) else minlen[c]
+            if (start + ml - 1 > n) next
             for (end in (start + ml - 1):n)
                 rec(end + 1, c,
                     score + sum(sig[start:end, c]) -
@@ -89,17 +90,27 @@ test_that("Viterbi finds the brute-force optimum", {
         score <- if (identical(x$sig, x$csim)) "icor" else "ccor"
         M <- runif(1, 0, 2); Mn <- runif(1, 0, 1)
         fixMn <- rep %% 2 == 0
+        nuisance <- sample(c(-1, 0), 1)  # 0-based column, -1: none
         pf <- ps <- rep(M, L)
-        if (fixMn) pf[1] <- ps[1] <- Mn else pf[1] <- Mn
+        if (fixMn) { if (nuisance == 0) pf[1] <- ps[1] <- Mn }
+        else pf[1] <- Mn
         legacy <- rep %% 4 == 1
         minlen <- if (legacy) 1 else sample(1:3, 1)
-        if (!legacy && minlen > n) next
-        v <- calculateScoreViterbi(x$seq, x$C, score, x$csim, M = M, Mn = Mn,
-                                   nuisance = 0, fixMn = fixMn,
-                                   minlen = minlen, legacy = legacy)
-        bf <- brute_force(x$sig, pf, ps, minlen = minlen, legacy = legacy)
-        expect_equal(v$S[n, ], bf, tolerance = 1e-12,
-                     label = paste("rep", rep))
+        ## the nuisance cluster is exempt from minlen
+        mlc <- rep(minlen, L)
+        if (nuisance == 0) mlc[1] <- 1
+        for (f in list(calculateScoreViterbi, calculateScore)) {
+            v <- f(x$seq, x$C, score, x$csim, M = M, Mn = Mn,
+                   nuisance = nuisance, fixMn = fixMn,
+                   minlen = minlen, legacy = legacy)
+            ## all prefixes, not only the whole sequence
+            for (i in seq_len(n))
+                expect_equal(v$S[i, ],
+                             brute_force(x$sig[1:i, , drop = FALSE], pf, ps,
+                                         minlen = mlc, legacy = legacy),
+                             tolerance = 1e-12,
+                             label = paste("rep", rep, "prefix", i))
+        }
     }
 })
 
@@ -151,7 +162,8 @@ test_that("Viterbi solver handles short sequences and one cluster", {
     expect_equal(dim(one$S), c(1, 2))
     expect_equal(one$S[1, ], c(0, -2))
     v <- calculateScoreViterbi(c(1, 1, 1), 1, "ccor", matrix(1), M = 1,
-                               Mn = 1, minlen = 2, legacy = FALSE)
+                               Mn = 1, minlen = 2, legacy = FALSE,
+                               nuisance = -1)
     expect_equal(v$S[, 1], c(-Inf, 1, 2))
     expect_true(is.na(v$K[1, 1]))
     expect_error(calculateScoreViterbi(c(1, 3), 1:2, "ccor", csim,

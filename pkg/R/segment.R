@@ -185,8 +185,9 @@ clusterSegments <- function() {}
 #'     and where \code{Mn} was used for the first cluster at the first
 #'     position even without a nuisance cluster.
 #' @param min.len minimal length of every segment (default 1, as in
-#'     eq. 3 of Machne, Murray & Stadler, 2017); only used if
-#'     \code{min.len.fix=TRUE}.
+#'     eq. 3 of Machne, Murray & Stadler, 2017), except segments of
+#'     the nuisance cluster, which may be shorter (gaps between
+#'     segments); only used if \code{min.len.fix=TRUE}.
 #' @param min.len.fix if \code{TRUE} (default since 0.2), every segment
 #'     has a length of at least \code{min.len}. \code{FALSE} reproduces
 #'     versions <= 0.1.4, where segments had a minimal length of 2,
@@ -309,7 +310,7 @@ segmentClusters <- function(seq, k=1, csim, E=1,
     ## 1: set up sequence and data
     N <- length(seq)
     seqr <- seq
-    if ( min.len.fix && N < min.len )
+    if ( min.len.fix && N < min.len && !any(seq==0 | is.na(seq)) )
         stop("the sequence is shorter than 'min.len'")
 
     ## 1a: map to internal 1:K clustering:

@@ -106,6 +106,9 @@ List calculateScoreViterbi(NumericVector seq, NumericVector C,
   // complete (it may precede another segment, and is stored in S)
   const int Lm = legacy ? 2 : minlen;
   const int nR = Lm-1; // number of incomplete run-length states
+  // the nuisance cluster is exempt from minlen (gaps may be short)
+  std::vector<int> Lmc(L, Lm);
+  if ( !legacy && nuisance>=0 && nuisance<L ) Lmc[nuisance] = 1;
   std::vector< std::vector<double> > R(nR, std::vector<double>(L, NEGINF));
   std::vector< std::vector<double> > Rn = R;
 
@@ -155,7 +158,8 @@ List calculateScoreViterbi(NumericVector seq, NumericVector C,
       // ties as in calculateScore: "max" takes the later start
       // (shorter segment), "min" the earlier one
       // scores within the tie tolerance count as ties
-      const double cmp = Lm==1 ? open : (i==0 ? NEGINF : R[nR-1][c] + sig);
+      const int m = Lmc[c];
+      const double cmp = m==1 ? open : (i==0 ? NEGINF : R[m-2][c] + sig);
       bool take;
       if ( cmp==NEGINF ) take = false;
       else if ( stay==NEGINF ) take = true;
@@ -164,7 +168,7 @@ List calculateScoreViterbi(NumericVector seq, NumericVector C,
 	take = shorter ? cmp >= stay - tol : cmp > stay + tol;
       }
       S(i,c) = std::max(cmp, stay);
-      if ( take ) K(i,c) = i - Lm + 2; // 1-based start i-Lm+1 +1
+      if ( take ) K(i,c) = i - m + 2; // 1-based start i-m+1 +1
       else K(i,c) = (stay==NEGINF) ? NA_REAL : K(i-1,c);
       // incomplete runs: length 1 opens at i, length r+1 extends r
       if ( nR>0 ) {

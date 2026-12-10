@@ -135,7 +135,8 @@ List calculateScoreMinlen(NumericVector seq, NumericVector C,
     if ( (i & 0xff)==0 ) Rcpp::checkUserInterrupt();
     for ( int c=0; c<L; c++ ) {
       // scores of all allowed starts j, and their maximum
-      const int jmax = i-minlen+1;
+      // the nuisance cluster is exempt from minlen (gaps may be short)
+      const int jmax = i - (c==nuisance ? 1 : minlen) + 1;
       double mx = NEGINF;
       for ( int j=0; j<=jmax; j++ ) {
 	if ( j==0 ) v[j] = S1(i,c);
@@ -217,9 +218,10 @@ List calculateScoreMinlen(NumericVector seq, NumericVector C,
 //' Scores within a relative tolerance of \eqn{10^{-9}} count as ties.
 //' Default is "max".
 //' @param nuisance 0-based column index of the nuisance cluster in
-//' \code{csim}, or -1 if no nuisance cluster is present; only used
-//' if \code{fixMn=TRUE}. Note the default 0: pass -1 when there is no
-//' nuisance cluster.
+//' \code{csim}, or -1 if no nuisance cluster is present. Its segments
+//' are penalized by \code{Mn} if \code{fixMn=TRUE}, and are exempt
+//' from \code{minlen} if \code{legacy=FALSE}. Note the default 0: pass
+//' -1 when there is no nuisance cluster.
 //' @param fixMn if \code{FALSE} (behaviour of versions <= 0.1.4),
 //' \code{Mn} is only applied to column 0 and only for segments starting
 //' at the first position, while all other segments, including nuisance
@@ -227,8 +229,9 @@ List calculateScoreMinlen(NumericVector seq, NumericVector C,
 //' 0.2, as in \code{\link{segmentClusters}}), every segment of
 //' the nuisance cluster (column \code{nuisance}) is penalized by \code{Mn},
 //' and segments of all other clusters by \code{M}.
-//' @param minlen minimal length of every segment; only used if
-//' \code{legacy=FALSE}.
+//' @param minlen minimal length of every segment, except segments of
+//' the nuisance cluster (column \code{nuisance}), which may be shorter;
+//' only used if \code{legacy=FALSE}.
 //' @param legacy if \code{TRUE}, the recursion of versions
 //' <= 0.1.4 is used (the default until 0.1.4), where segments must have a length of at least 2,
 //' except the first segment, which may have length 1 (\code{minlen} is

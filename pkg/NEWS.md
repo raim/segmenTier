@@ -60,7 +60,8 @@ cases.
   penalized by `Mn`, see 0.1.4.
 * New arguments `min.len` and `min.len.fix`: with `min.len.fix = TRUE`
   (default) every segment has a length of at least `min.len` (default
-  1, as in eq. 3 of Machné, Murray & Stadler 2017). Versions <= 0.1.4
+  1, as in eq. 3 of Machné, Murray & Stadler 2017), except nuisance
+  segments, which may be shorter, as gaps between segments. Versions <= 0.1.4
   had, by accident, a minimal length of 2 for all segments except the
   first one, which could have length 1; `min.len.fix = FALSE` keeps
   this rule. `calculateScore()` and `calculateScoreViterbi()` have the

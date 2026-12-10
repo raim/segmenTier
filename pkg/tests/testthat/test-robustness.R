@@ -170,12 +170,19 @@ test_that("segmentCluster.batch passes and records fixed settings", {
     expect_true(all(b$segments$end - b$segments$start + 1 >= 5))
 })
 
-test_that("min.len applies to nuisance segments too", {
+test_that("nuisance gaps are exempt from min.len", {
     sq <- c(rep(1, 10), 0, 0, rep(1, 10), 0, rep(2, 10))
     for (solver in c("viterbi", "recursion")) {
         sg <- segmentClusters(sq, S = "ccls", M = 2, Mn = 0.1, nui = 3,
                               min.len = 3, rm.nui = FALSE, nextmax = FALSE,
                               solver = solver, verb = 0)$segments
-        expect_true(all(sg[, "end"] - sg[, "start"] + 1 >= 3))
+        len <- sg[, "end"] - sg[, "start"] + 1
+        ## short nuisance gaps are kept
+        expect_equal(unname(len[sg[, "CL"] == 0]), c(2, 1), label = solver)
+        ## all other segments obey min.len
+        expect_true(all(len[sg[, "CL"] != 0] >= 3), label = solver)
     }
+    ## a sequence shorter than min.len is fine if it can be nuisance
+    expect_s3_class(segmentClusters(c(0, 1), S = "ccls", min.len = 3,
+                                    verb = 0), "segments")
 })

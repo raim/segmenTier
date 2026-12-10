@@ -46,9 +46,10 @@ Scores within a relative tolerance of \eqn{10^{-9}} count as ties.
 Default is "max".}
 
 \item{nuisance}{0-based column index of the nuisance cluster in
-\code{csim}, or -1 if no nuisance cluster is present; only used
-if \code{fixMn=TRUE}. Note the default 0: pass -1 when there is no
-nuisance cluster.}
+\code{csim}, or -1 if no nuisance cluster is present. Its segments
+are penalized by \code{Mn} if \code{fixMn=TRUE}, and are exempt
+from \code{minlen} if \code{legacy=FALSE}. Note the default 0: pass
+-1 when there is no nuisance cluster.}
 
 \item{fixMn}{if \code{FALSE} (behaviour of versions <= 0.1.4),
 \code{Mn} is only applied to column 0 and only for segments starting
@@ -58,8 +59,9 @@ segments, are penalized by \code{M}. If \code{TRUE} (default since
 the nuisance cluster (column \code{nuisance}) is penalized by \code{Mn},
 and segments of all other clusters by \code{M}.}
 
-\item{minlen}{minimal length of every segment; only used if
-\code{legacy=FALSE}.}
+\item{minlen}{minimal length of every segment, except segments of
+the nuisance cluster (column \code{nuisance}), which may be shorter;
+only used if \code{legacy=FALSE}.}
 
 \item{legacy}{if \code{TRUE}, the recursion of versions
 <= 0.1.4 is used (the default until 0.1.4), where segments must have a length of at least 2,
